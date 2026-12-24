@@ -8,10 +8,6 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.ArrayList;
 
-/**
- * Client-side handler for SyncClipboardDataPayload.
- * Parses the NBT into a StatePos list and caches it for 3D preview rendering.
- */
 public class SyncClipboardDataHandler {
     public static final SyncClipboardDataHandler INSTANCE = new SyncClipboardDataHandler();
 
@@ -21,9 +17,6 @@ public class SyncClipboardDataHandler {
                 ArrayList<StatePos> statePosList = BG2Data.statePosListFromNBTMapArray(payload.statePosNbt());
                 ClipboardPreviewRenderer.get().cacheClientData(payload.clipboardUuid(), statePosList);
 
-                // The client owns its clipboard list. Populating it here rather
-                // than from server state keeps entries per player and makes the
-                // list work on a dedicated server.
                 com.schematicraft.bg2addon.core.SchematiCraftState.get().addToClipboard(
                         new com.schematicraft.bg2addon.core.ClipboardEntry(
                                 payload.clipboardUuid(), payload.copyUuid(), statePosList.size()));

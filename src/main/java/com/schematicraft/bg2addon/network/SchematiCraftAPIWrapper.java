@@ -16,15 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * BG2-specific upload path: converts a gadget copy (StatePos list) into Building
- * Gadgets JSON, compresses the screenshots, and uploads.
- *
- * Everything generic (status, library, download, bundles, feedback) goes straight
- * to the lib wrapper. This class used to re-expose all of those as delegates,
- * which made it look like a second API client and left two ways to do the same
- * call. Only the BG2-specific piece belongs here.
- */
 public class SchematiCraftAPIWrapper {
     private static final SchematiCraftAPIWrapper INSTANCE = new SchematiCraftAPIWrapper();
     private static final float JPEG_QUALITY = 0.92f;
@@ -36,10 +27,6 @@ public class SchematiCraftAPIWrapper {
         return com.schematicraft.lib.network.SchematiCraftAPIWrapper.get();
     }
 
-    /**
-     * Export StatePos data to BG2 JSON and upload it.
-     * Runs entirely client-side. The API key never leaves the client.
-     */
     public CompletableFuture<Boolean> uploadFromClient(
             ArrayList<com.direwolf20.buildinggadgets2.util.datatypes.StatePos> statePosList,
             String title, String description, String bundleId,
@@ -56,7 +43,6 @@ public class SchematiCraftAPIWrapper {
                 Path tempFile = Files.createTempFile("schematicraft_upload_", ".json");
                 Files.writeString(tempFile, bg2Json);
 
-                // Convert screenshots from PNG to JPEG
                 List<Path> processedImages = new ArrayList<>();
                 for (Path imgPath : images) {
                     if (!Files.exists(imgPath)) continue;
@@ -95,7 +81,6 @@ public class SchematiCraftAPIWrapper {
                 String response = lib().createClient().upload(tempFile, title, description, "1.21.1", "neoforge", null,
                         false, bundleId, processedImages);
 
-                // Cleanup
                 Files.deleteIfExists(tempFile);
                 for (Path img : processedImages) { try { Files.deleteIfExists(img); } catch (Exception ignored) {} }
 

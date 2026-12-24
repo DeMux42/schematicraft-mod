@@ -1,9 +1,7 @@
-# Gradle
 .gradle/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 
-# IDE
 .idea/
 *.iml
 *.ipr
@@ -14,15 +12,12 @@ build/
 .project
 .factorypath
 
-# OS
 .DS_Store
 Thumbs.db
 
-# Runtime
 run/
 runs/
 logs/
 repo/
 
-# Local build and runClient transcripts
 *.log

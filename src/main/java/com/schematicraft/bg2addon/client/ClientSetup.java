@@ -39,24 +39,12 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/** Registers BG2 targets, sources, and held-item journey resolution. */
 public final class ClientSetup {
     public static final TargetDevice.Type GADGET_TARGET =
             TargetDevice.Type.of("buildinggadgets2:held_gadget");
     public static final TargetDevice.Type TEMPLATE_TARGET =
             TargetDevice.Type.of("buildinggadgets2:template_manager");
 
-    /**
-     * Device names shared by the download target and the upload source.
-     *
-     * One constant per device, used on both sides, so "Download to" and
-     * "Upload from" can never drift apart again. These name the device, not the
-     * content: the specific copy or template being uploaded is a candidate.
-     *
-     * Deliberately unqualified. "Held" and the mod name are already covered by
-     * the how-to and destination hints, and repeating them here would duplicate
-     * text visible on the same screen.
-     */
     private static final String GADGET_DEVICE = "Copy/Paste Gadget";
     private static final String TEMPLATE_DEVICE = "Template Manager";
 
@@ -97,7 +85,6 @@ public final class ClientSetup {
         SchematiCraftBG2.LOGGER.info("Schematicraft BG2 client setup complete");
     }
 
-    /** Journey used by both the global keybind and BG2's radial launcher. */
     @Nullable
     public static EditorJourney resolveHeldJourney(Player player) {
         ItemStack gadget = BaseGadget.getGadget(player);
@@ -148,9 +135,6 @@ public final class ClientSetup {
             this.icon = gadget.copy();
         }
 
-        // Names the device, matching the download target. The exact gadget is
-        // still identifiable from the icon, and the specific copy from the
-        // candidate list.
         @Override public String displayName() { return GADGET_DEVICE; }
         @Override public ItemStack icon() { return icon; }
         @Override public boolean isReady() {

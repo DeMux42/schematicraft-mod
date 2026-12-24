@@ -16,10 +16,6 @@ import java.util.ArrayList;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Server-side handler for LoadTemplatePayload.
- * Parses the BG2 NBT data and loads it into the player's held CopyPaste gadget.
- */
 public class LoadTemplateHandler {
     public static final LoadTemplateHandler INSTANCE = new LoadTemplateHandler();
 
@@ -29,7 +25,6 @@ public class LoadTemplateHandler {
             ItemStack foundGadget = BaseGadget.getGadget(player);
 
             if (foundGadget.isEmpty()) {
-                // Try to find gadget in Template Manager container if player has one open
                 if (player.containerMenu instanceof com.direwolf20.buildinggadgets2.common.containers.TemplateManagerContainer tmc) {
                     ItemStack slotStack = tmc.getSlot(0).getItem();
                     if (!slotStack.isEmpty() && (slotStack.getItem() instanceof GadgetCopyPaste || slotStack.getItem() instanceof GadgetCutPaste)) {
@@ -52,15 +47,12 @@ public class LoadTemplateHandler {
                 return;
             }
 
-            // A modified client can send this packet directly, so rate limit
-            // before doing any parsing work.
             if (!ServerOperationLimits.allowOperation(player.getUUID())) {
                 player.displayClientMessage(
                         Component.literal("\u00a7cToo many template loads. Wait a moment."), true);
                 return;
             }
 
-            // Bound the payload before decoding it into a state list.
             if (!ServerOperationLimits.isWithinSizeLimit(payload.templateData())) {
                 player.displayClientMessage(
                         Component.literal("\u00a7cTemplate is too large to load."), true);
@@ -78,7 +70,6 @@ public class LoadTemplateHandler {
                     return;
                 }
 
-                // Reject before writing to persistent BG2 world data.
                 if (buildList.size() > ServerOperationLimits.MAX_BLOCKS) {
                     player.displayClientMessage(
                             Component.literal("\u00a7cTemplate exceeds the "
@@ -112,7 +103,6 @@ public class LoadTemplateHandler {
 
             } catch (Exception e) {
                 SchematiCraftBG2.LOGGER.error("Failed to load template: {}", e.getMessage(), e);
-                // Keep server-side detail in the log, not in the player message.
                 player.displayClientMessage(
                         Component.literal("\u00a7cFailed to load template."), true);
             }

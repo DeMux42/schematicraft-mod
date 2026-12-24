@@ -23,17 +23,11 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-/** Registers Create's file-based journey. */
 public final class CreateClientSetup {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final TargetDevice.Type TARGET =
             TargetDevice.Type.of("create:schematic_table");
 
-    /**
-     * Device name shared by the download target and the upload source, so
-     * "Download to" and "Upload from" name the same place identically. The
-     * selected filename is content and belongs on the candidate, not here.
-     */
     private static final String TABLE_DEVICE = "Schematic Table";
 
     private CreateClientSetup() {}
@@ -63,7 +57,6 @@ public final class CreateClientSetup {
                 source, table, null);
     }
 
-    /** Resolve a current Create picker value without permitting path escape. */
     @Nullable
     static Path resolveSchematicFile(@Nullable String selectedFile) {
         if (selectedFile == null || selectedFile.isBlank()) return null;
@@ -139,7 +132,6 @@ public final class CreateClientSetup {
         @Override
         public List<Candidate> listCandidates() {
             Path current = currentFile();
-            // The candidate carries the filename. displayName() is the device.
             return current != null
                     ? List.of(new Candidate(current.toString(),
                             current.getFileName().toString(), "Create file"))

@@ -17,11 +17,6 @@ import java.util.ArrayList;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Server-side handler for LoadClipboardPayload.
- * Copies the StatePos list from the source clipboard UUID into the player's current gadget,
- * sets a new CopyUUID, and switches to paste mode.
- */
 public class LoadClipboardHandler {
     public static final LoadClipboardHandler INSTANCE = new LoadClipboardHandler();
 
@@ -43,16 +38,12 @@ public class LoadClipboardHandler {
                 return;
             }
 
-            // This packet carries an arbitrary source UUID and can be sent by a
-            // modified client, so rate limit before touching world data.
             if (!ServerOperationLimits.allowOperation(player.getUUID())) {
                 player.displayClientMessage(
                         Component.literal("\u00a7cToo many clipboard loads. Wait a moment."), true);
                 return;
             }
 
-            // A UUID is an identifier, not an authorization. Only the player who
-            // created the snapshot may load it.
             if (!ServerClipboardRegistry.isOwner(player.getUUID(), payload.sourceGadgetUuid())) {
                 player.displayClientMessage(
                         Component.literal("\u00a7cClipboard entry not found."), true);
@@ -65,7 +56,6 @@ public class LoadClipboardHandler {
                 BG2Data bg2Data = BG2Data.get(
                         Objects.requireNonNull(player.level().getServer()).overworld());
 
-                // Get the stored StatePos list from the clipboard snapshot
                 ArrayList<StatePos> list = bg2Data.getCopyPasteList(payload.sourceGadgetUuid(), false);
 
                 if (list == null || list.isEmpty()) {
@@ -74,7 +64,6 @@ public class LoadClipboardHandler {
                     return;
                 }
 
-                // Bound the copy before it is persisted under a new UUID.
                 if (list.size() > ServerOperationLimits.MAX_BLOCKS) {
                     player.displayClientMessage(
                             Component.literal("\u00a7cClipboard entry exceeds the "
@@ -82,7 +71,6 @@ public class LoadClipboardHandler {
                     return;
                 }
 
-                // Snapshot the data under the current gadget's UUID
                 UUID gadgetUuid = GadgetNBT.getUUID(gadgetStack);
                 bg2Data.addToCopyPaste(gadgetUuid, new ArrayList<>(list));
 
@@ -105,7 +93,6 @@ public class LoadClipboardHandler {
 
             } catch (Exception e) {
                 SchematiCraftBG2.LOGGER.error("Failed to load clipboard entry: {}", e.getMessage(), e);
-                // Keep server-side detail in the log, not in the player message.
                 player.displayClientMessage(
                         Component.literal("\u00a7cFailed to load from clipboard."), true);
             }

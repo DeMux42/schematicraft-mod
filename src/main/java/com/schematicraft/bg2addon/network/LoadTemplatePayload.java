@@ -8,12 +8,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * Client-to-server packet that sends BG2 template NBT data to be loaded
- * into the player's held CopyPaste gadget.
- *
- * The CompoundTag contains the BG2 format: blockstatemap, statelist, startpos, endpos.
- */
 public record LoadTemplatePayload(
         CompoundTag templateData
 ) implements CustomPacketPayload {

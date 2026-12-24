@@ -5,11 +5,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-/**
- * Watches for new Building Gadgets copies so they can be offered for upload.
- * Registered manually from the mod entrypoint, so no annotation here: an
- * annotation would double-register this handler.
- */
 public class ServerEvents {
 
     private static int tickCounter = 0;
@@ -30,10 +25,6 @@ public class ServerEvents {
         }
     }
 
-    /**
-     * Release per-player server state on disconnect: copy tracking, rate-limit
-     * history, and clipboard snapshots stored in BG2 world data.
-     */
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
 

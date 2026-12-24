@@ -8,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 
-/** Global key handling shared by every editor integration. */
 public final class GlobalClientEvents {
     private GlobalClientEvents() {}
 
