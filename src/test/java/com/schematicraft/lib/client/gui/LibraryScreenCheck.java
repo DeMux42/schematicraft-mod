@@ -189,7 +189,7 @@ public final class LibraryScreenCheck {
         press(scope, GLFW.GLFW_KEY_TAB, GLFW.GLFW_MOD_SHIFT);
         press(scope, GLFW.GLFW_KEY_RIGHT);
         press(scope, GLFW.GLFW_KEY_ENTER);
-        CHECKS.eq("Enter on a tab opens it", true, says(scope, "Type to filter..."));
+        CHECKS.eq("Enter on a tab opens it", true, says(scope, Words.LIBRARY_SEARCH_HINT));
     }
 
     private static void escapeStepsBack() {
