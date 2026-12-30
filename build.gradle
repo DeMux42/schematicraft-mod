@@ -101,6 +101,7 @@ tasks.register('selfCheck', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.schematicraft.SelfChecks'
     systemProperty 'java.io.tmpdir', temporaryDir
+    workingDir temporaryDir
 }
 tasks.named('check') { dependsOn 'selfCheck' }
 

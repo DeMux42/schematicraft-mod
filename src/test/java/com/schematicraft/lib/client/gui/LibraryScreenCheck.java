@@ -3,6 +3,8 @@ package com.schematicraft.lib.client.gui;
 import com.schematicraft.Checks;
 import com.schematicraft.lib.client.CameraMode;
 import com.schematicraft.lib.client.gui.ScreenStage.Draw;
+import com.schematicraft.lib.client.screen.ApiKeyScreen;
+import com.schematicraft.lib.config.ModConfig;
 import com.schematicraft.lib.core.ApiFailure;
 import com.schematicraft.lib.core.BundleEntry;
 import com.schematicraft.lib.core.DiscoverState;
@@ -10,8 +12,10 @@ import com.schematicraft.lib.core.LibraryState;
 import com.schematicraft.lib.core.SchematicEntry;
 import com.schematicraft.lib.core.UploadOutcome;
 import com.schematicraft.lib.core.UploadRequest;
+import com.sun.net.httpserver.HttpServer;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.server.Bootstrap;
@@ -21,6 +25,10 @@ import net.neoforged.fml.loading.LoadingModList;
 import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nullable;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +55,7 @@ public final class LibraryScreenCheck {
         }
     };
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         prepare();
         tabFollowsTheScreen();
         tabSkipsWhatCannotBeUsed();
@@ -68,6 +76,9 @@ public final class LibraryScreenCheck {
         hiddenBundlesOpenFromTheKeyboard();
         thePreviewOnlyPromisesWhatItCanDo();
         refusedScreenshotsAreSaidOnce();
+        theKeyButtonOpensTheKeyScreen();
+        cancelReturnsToTheSameTab();
+        connectReturnsToTheSameTabWithoutTheOldBuilds();
         CHECKS.finish();
     }
 
@@ -148,7 +159,7 @@ public final class LibraryScreenCheck {
     private static void tabFollowsTheScreen() {
         List<String> forward = List.of("Upload from Template Manager button",
                 "Load into Template, Template Manager button", "Palette button",
-                "Add screenshots button", "Discover tab", Words.SEARCH_HINT);
+                "Add screenshots button", "Discover tab", "API key button", Words.SEARCH_HINT);
         LibraryScreen screen = ready(true);
         CHECKS.eq("Tab goes from the search box through the screen", forward,
                 tabRound(screen, 0));
@@ -164,7 +175,7 @@ public final class LibraryScreenCheck {
         uploadable = false;
         CHECKS.eq("a blocked load and an empty source are skipped",
                 List.of("Palette button", "Add screenshots button", "Discover tab",
-                        Words.SEARCH_HINT),
+                        "API key button", Words.SEARCH_HINT),
                 tabRound(screen(480, 270, true, table()), 0));
         uploadable = true;
     }
@@ -193,6 +204,7 @@ public final class LibraryScreenCheck {
                 ScreenStage.OPENED.getLast() instanceof PaletteScreen);
 
         LibraryScreen scope = ready(false);
+        press(scope, GLFW.GLFW_KEY_TAB, GLFW.GLFW_MOD_SHIFT);
         press(scope, GLFW.GLFW_KEY_TAB, GLFW.GLFW_MOD_SHIFT);
         press(scope, GLFW.GLFW_KEY_RIGHT);
         press(scope, GLFW.GLFW_KEY_ENTER);
@@ -251,7 +263,7 @@ public final class LibraryScreenCheck {
         CHECKS.eq("it has no buttons", false, texts.contains("Palette")
                 || texts.contains("Load into Template"));
         CHECKS.eq("Upload still works", List.of("Upload from Template Manager button",
-                "Discover tab", Words.SEARCH_HINT), tabRound(screen, 0));
+                "Discover tab", "API key button", Words.SEARCH_HINT), tabRound(screen, 0));
 
         LibraryScreen nowhere = screen(480, 270, false, EditorJourney.browse());
         CHECKS.eq("without a tool nothing is named", true,
@@ -260,6 +272,7 @@ public final class LibraryScreenCheck {
 
     private static void myLibraryStartsOnItsFirstBuild() {
         LibraryScreen screen = blocked(true);
+        press(screen, GLFW.GLFW_KEY_TAB, GLFW.GLFW_MOD_SHIFT);
         press(screen, GLFW.GLFW_KEY_TAB, GLFW.GLFW_MOD_SHIFT);
         press(screen, GLFW.GLFW_KEY_RIGHT);
         press(screen, GLFW.GLFW_KEY_ENTER);
@@ -429,6 +442,8 @@ public final class LibraryScreenCheck {
                 "Medieval", "Redstone", "Farms", "Starter base", "Spawn");
         ScreenStage.draw(screen, -1, -1);
         press(screen, GLFW.GLFW_KEY_TAB, GLFW.GLFW_MOD_SHIFT);
+        CHECKS.eq("the key button is last", "API key button", ScreenStage.SPOKEN.getLast());
+        press(screen, GLFW.GLFW_KEY_TAB, GLFW.GLFW_MOD_SHIFT);
         CHECKS.eq("the menu is read", "More bundles button", ScreenStage.SPOKEN.getLast());
         press(screen, GLFW.GLFW_KEY_ENTER);
         press(screen, GLFW.GLFW_KEY_ESCAPE);
@@ -463,6 +478,100 @@ public final class LibraryScreenCheck {
         later.init(Minecraft.getInstance(), 480, 270);
         CHECKS.eq("and only once", false, says(later, Words.ADD_FAILED));
         CHECKS.eq("without a Retry", false, says(next, Words.RETRY));
+    }
+
+    private static void theKeyButtonOpensTheKeyScreen() {
+        for (int width : new int[] {320, 427, 480, 640, 960}) {
+            LibraryScreen screen = screen(width, 270, false, table(),
+                    "Medieval", "Redstone", "Farms", "Starter base", "Spawn");
+            Draw button = drawnButton(screen, "API key", GuiColors.BTN_BG);
+            CHECKS.eq("the key button ends the top bar at " + width, width - 6, button.right());
+            CHECKS.eq("its tooltip at " + width, List.of("Change your API key"),
+                    ScreenStage.draw(screen, button.x(), button.y()).stream()
+                            .filter(draw -> draw.kind().equals("tooltip")).map(Draw::text).toList());
+            screen.mouseClicked(button.x() - 1, button.y(), 0);
+            CHECKS.eq("beside it nothing opens at " + width, 0, ScreenStage.OPENED.size());
+            screen.mouseClicked(button.x(), button.y(), 0);
+            CHECKS.eq("a click opens the key screen at " + width, true,
+                    ScreenStage.OPENED.getLast() instanceof ApiKeyScreen);
+        }
+    }
+
+    private static Screen keyScreenFromTheKeyboard(LibraryScreen screen) {
+        press(screen, GLFW.GLFW_KEY_TAB, GLFW.GLFW_MOD_SHIFT);
+        press(screen, GLFW.GLFW_KEY_ENTER);
+        Screen opened = ScreenStage.OPENED.getLast();
+        CHECKS.eq("Enter opens the key screen", true, opened instanceof ApiKeyScreen);
+        opened.init(Minecraft.getInstance(), 480, 270);
+        return opened;
+    }
+
+    private static void choose(Screen screen, String label) {
+        screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                .filter(button -> button.getMessage().getString().equals(label))
+                .findFirst().orElseThrow().onPress();
+    }
+
+    private static LibraryScreen returned() {
+        LibraryScreen library = (LibraryScreen) ScreenStage.OPENED.getLast();
+        library.init(Minecraft.getInstance(), 480, 270);
+        library.tick();
+        return library;
+    }
+
+    private static LibraryScreen onBundle() {
+        LibraryScreen screen = screen(480, 270, true, table(), "Medieval", "Redstone");
+        press(screen, GLFW.GLFW_KEY_2, GLFW.GLFW_MOD_CONTROL);
+        return screen;
+    }
+
+    private static void cancelReturnsToTheSameTab() {
+        choose(keyScreenFromTheKeyboard(onBundle()), "Cancel");
+        LibraryScreen library = returned();
+        CHECKS.eq("Cancel returns to My Library", true, says(library, Words.LIBRARY_SEARCH_HINT));
+        CHECKS.eq("on the same bundle", GuiColors.BUNDLE_TAB_ACTIVE, colorOf(library, "Redstone"));
+        CHECKS.eq("with its builds", true, says(library, "Build in Redstone"));
+
+        choose(keyScreenFromTheKeyboard(ready(false)), "Cancel");
+        CHECKS.eq("Cancel returns to Discover", true, says(returned(), Words.SEARCH_HINT));
+    }
+
+    private static void connectReturnsToTheSameTabWithoutTheOldBuilds() throws Exception {
+        HttpServer server = HttpServer.create(
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            boolean status = exchange.getRequestURI().getPath().endsWith("/me/status");
+            exchange.sendResponseHeaders(status ? 200 : 503, 0);
+            try (var body = exchange.getResponseBody()) {
+                body.write("{}".getBytes());
+            }
+        });
+        server.start();
+        Files.createDirectories(Path.of("config"));
+        Files.writeString(Path.of("config/schematicraft.properties"),
+                "allow_insecure_localhost=true\nserver_url=http://127.0.0.1:"
+                        + server.getAddress().getPort());
+        ModConfig.init();
+
+        LibraryScreen before = onBundle();
+        CHECKS.eq("the old account has builds", true, says(before, "Build in Redstone"));
+        Screen form = keyScreenFromTheKeyboard(before);
+        ((EditBox) form.getFocused()).setValue("sk_test_other");
+        choose(form, "Connect");
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (ScreenStage.OPENED.getLast() == form && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10);
+        }
+        CHECKS.eq("the new key is saved", "sk_test_other", ModConfig.getApiKey());
+        LibraryScreen library = returned();
+        List<String> texts = texts(library);
+        CHECKS.eq("Connect returns to My Library", true,
+                texts.contains(Words.LIBRARY_SEARCH_HINT));
+        CHECKS.eq("the old builds and bundles are gone", List.of(), texts.stream()
+                .filter(text -> text.startsWith("Build ") || text.equals("Redstone")).toList());
+        CHECKS.eq("the next library opens there too", true,
+                new GridState().getScope() == GridState.Scope.MY_LIBRARY);
+        server.stop(0);
     }
 
     private static List<String> texts(LibraryScreen screen) {

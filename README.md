@@ -98,6 +98,8 @@ Your library loads as soon as the key is accepted. The key is stored in `config/
 
 You can also reach the key screen from the **Schematicraft** button on a Template Manager or Schematic Table.
 
+To change the key later, choose **API key** at the top right of the library.
+
 ## Usage
 
 Press <kbd>N</kbd> to open the library. Filter as you type, arrow keys to move, <kbd>Enter</kbd> to load into whatever tool you are holding.
