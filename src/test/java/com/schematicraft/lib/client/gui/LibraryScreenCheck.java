@@ -55,6 +55,7 @@ public final class LibraryScreenCheck {
         paletteShortcut();
         cameraShortcutIsForOwnBuilds();
         uploadIgnoresTheSelection();
+        myLibraryStartsOnItsFirstBuild();
         theSearchBoxSaysWhatItSearches();
         clicksLandWhereButtonsAreDrawn();
         uploadAndLoadEndAtTheirBorders();
@@ -251,6 +252,29 @@ public final class LibraryScreenCheck {
         LibraryScreen nowhere = screen(480, 270, false, EditorJourney.browse());
         CHECKS.eq("without a tool nothing is named", true,
                 texts(nowhere).containsAll(List.of("Upload", "No target", "Browse only")));
+    }
+
+    private static void myLibraryStartsOnItsFirstBuild() {
+        LibraryScreen screen = blocked(true);
+        press(screen, GLFW.GLFW_KEY_TAB, GLFW.GLFW_MOD_SHIFT);
+        press(screen, GLFW.GLFW_KEY_RIGHT);
+        press(screen, GLFW.GLFW_KEY_ENTER);
+        CHECKS.eq("switching to My Library selects its first build", true,
+                says(screen, "Build b0"));
+
+        LibraryState library = LibraryState.get();
+        library.reset();
+        long ticket = library.beginLoad();
+        LibraryScreen opened = new LibraryScreen(table());
+        opened.init(Minecraft.getInstance(), 480, 270);
+        opened.tick();
+        CHECKS.eq("nothing to select while it loads", true, says(opened, Words.SELECT_FIRST));
+        library.completeLoad(ticket, List.of(), List.of(build("late", true)));
+        opened.tick();
+        CHECKS.eq("opening on My Library selects its first build", true,
+                says(opened, "Build late"));
+        press(opened, GLFW.GLFW_KEY_ENTER);
+        CHECKS.eq("the first Enter loads it", true, says(opened, NEEDS_PAPER));
     }
 
     private static void theSearchBoxSaysWhatItSearches() {
