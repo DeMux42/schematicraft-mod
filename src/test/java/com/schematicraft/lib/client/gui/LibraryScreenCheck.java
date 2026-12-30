@@ -56,6 +56,7 @@ public final class LibraryScreenCheck {
         cameraShortcutIsForOwnBuilds();
         uploadIgnoresTheSelection();
         myLibraryStartsOnItsFirstBuild();
+        resultsShowInTheFrameTheyArrive();
         theSearchBoxSaysWhatItSearches();
         clicksLandWhereButtonsAreDrawn();
         uploadAndLoadEndAtTheirBorders();
@@ -275,6 +276,16 @@ public final class LibraryScreenCheck {
                 says(opened, "Build late"));
         press(opened, GLFW.GLFW_KEY_ENTER);
         CHECKS.eq("the first Enter loads it", true, says(opened, NEEDS_PAPER));
+    }
+
+    private static void resultsShowInTheFrameTheyArrive() {
+        LibraryScreen screen = ready(false);
+        DiscoverState discover = DiscoverState.get();
+        long ticket = discover.beginFetch("castle", 1);
+        screen.tick();
+        CHECKS.eq("the old results are gone", true, says(screen, Words.SELECT_FIRST));
+        discover.addPage(ticket, List.of(build("castle", false)), 1, false, 1);
+        CHECKS.eq("the new ones need no tick", true, says(screen, "Build castle"));
     }
 
     private static void theSearchBoxSaysWhatItSearches() {
