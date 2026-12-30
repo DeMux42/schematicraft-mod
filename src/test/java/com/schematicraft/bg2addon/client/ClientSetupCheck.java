@@ -21,10 +21,12 @@ public final class ClientSetupCheck {
             int guiTop = (height - 166) / 2;
             int top = TemplateManagerIntegration.buttonY(height, guiTop);
             int bottom = top + SchematicraftButton.HEIGHT;
-            boolean above = bottom <= guiTop - TemplateManagerIntegration.NAME_FIELD_ABOVE_GUI_TOP;
-            boolean below = top >= guiTop + TemplateManagerIntegration.PANEL_BOTTOM_BELOW_GUI_TOP;
+            boolean above = bottom <= guiTop - 12;
+            boolean below = top >= guiTop + 166 + 13;
             if (top < 0 || bottom > height || !above && !below) wrong++;
         }
+        CHECKS.eq("1080p at GUI scale 4 puts it 4 below the panel", 235,
+                TemplateManagerIntegration.buttonY(270, 52));
         CHECKS.eq("the button is on screen and clear of the panel at every height", 0, wrong);
     }
 

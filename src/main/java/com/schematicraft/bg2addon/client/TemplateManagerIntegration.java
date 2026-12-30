@@ -13,8 +13,8 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 
 public class TemplateManagerIntegration {
 
-    static final int NAME_FIELD_ABOVE_GUI_TOP = 5;
-    static final int PANEL_BOTTOM_BELOW_GUI_TOP = 203;
+    private static final int PANEL_TOP_ABOVE_GUI_TOP = 12;
+    private static final int PANEL_BOTTOM_BELOW_GUI_TOP = 179;
 
     public static void onScreenInit(ScreenEvent.Init.Post event) {
         if (!(event.getScreen() instanceof TemplateManagerGUI gui)) return;
@@ -45,7 +45,7 @@ public class TemplateManagerIntegration {
     }
 
     static int buttonY(int screenHeight, int guiTop) {
-        return SchematicraftButton.outsideY(screenHeight, guiTop - NAME_FIELD_ABOVE_GUI_TOP,
+        return SchematicraftButton.outsideY(screenHeight, guiTop - PANEL_TOP_ABOVE_GUI_TOP,
                 guiTop + PANEL_BOTTOM_BELOW_GUI_TOP);
     }
 }
