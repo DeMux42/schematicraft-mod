@@ -10,6 +10,7 @@ import com.schematicraft.bg2addon.core.UploadableCopies;
 import com.schematicraft.bg2addon.integration.BG2GadgetHelper;
 import com.schematicraft.bg2addon.integration.CopiedBlocks;
 import com.schematicraft.bg2addon.network.LoadTemplatePayload;
+import com.schematicraft.bg2addon.network.ServerOperationLimits;
 import com.schematicraft.lib.client.gui.EditorJourney;
 import com.schematicraft.lib.client.gui.LibraryScreen;
 import com.schematicraft.lib.client.gui.LoadLimits;
@@ -51,7 +52,16 @@ public final class ClientSetup {
     private static final String GADGET_DEVICE = "Copy/Paste Gadget";
     private static final String TEMPLATE_DEVICE = "Template Manager";
 
+    static final LoadLimits TEMPLATE_LIMITS = limits(BG2GadgetHelper.MAX_TEMPLATE_NBT_BYTES);
+    static final LoadLimits GADGET_LIMITS = limits(
+            Math.min(BG2GadgetHelper.MAX_TEMPLATE_NBT_BYTES,
+                    ServerOperationLimits.MAX_BLOCKS * LoadLimits.BYTES_PER_CELL));
+
     private ClientSetup() {}
+
+    private static LoadLimits limits(int maxBoxBytes) {
+        return new LoadLimits(100_000, 500_000, maxBoxBytes, 8 * 1024 * 1024);
+    }
 
     public static void onClientSetup(FMLClientSetupEvent event) {
         LibraryScreen.setLoadHandler(TEMPLATE_TARGET,
@@ -59,10 +69,8 @@ public final class ClientSetup {
         LibraryScreen.setLoadHandler(GADGET_TARGET,
                 bg2LoadHandler(BG2GadgetHelper::sendToGadget));
 
-        LoadLimits limits = new LoadLimits(
-                100_000, 500_000, 8 * 1024 * 1024);
-        LibraryScreen.setLoadLimits(GADGET_TARGET, limits);
-        LibraryScreen.setLoadLimits(TEMPLATE_TARGET, limits);
+        LibraryScreen.setLoadLimits(GADGET_TARGET, GADGET_LIMITS);
+        LibraryScreen.setLoadLimits(TEMPLATE_TARGET, TEMPLATE_LIMITS);
         TargetCatalog.register(new TargetCatalog.Entry(
                 GADGET_TARGET, GADGET_DEVICE,
                 "buildinggadgets2:gadget_copy_paste", "Hold a Copy/Paste or Cut/Paste Gadget",

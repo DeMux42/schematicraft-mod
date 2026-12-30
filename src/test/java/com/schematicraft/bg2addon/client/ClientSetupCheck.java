@@ -1,0 +1,38 @@
+package com.schematicraft.bg2addon.client;
+
+import com.schematicraft.Checks;
+import com.schematicraft.bg2addon.integration.BG2GadgetHelper;
+import com.schematicraft.bg2addon.network.ServerOperationLimits;
+import net.minecraft.nbt.CompoundTag;
+
+public final class ClientSetupCheck {
+    private static final Checks CHECKS = new Checks("ClientSetupCheck");
+
+    public static void main(String[] args) {
+        onlyBoxesThatCannotLoadAreRefused();
+        CHECKS.finish();
+    }
+
+    private static boolean isRefused(int boxCells, boolean gadget) {
+        return (gadget ? ClientSetup.GADGET_LIMITS : ClientSetup.TEMPLATE_LIMITS)
+                .refusal(1_024, boxCells, "Table") != null;
+    }
+
+    private static int smallestTemplateBytes(int boxCells) {
+        CompoundTag template = new CompoundTag();
+        template.putIntArray("statelist", new int[boxCells]);
+        return template.sizeInBytes();
+    }
+
+    private static void onlyBoxesThatCannotLoadAreRefused() {
+        int gadgetMost = ServerOperationLimits.MAX_BLOCKS;
+        CHECKS.eq("the most the server takes", false, isRefused(gadgetMost, true));
+        CHECKS.eq("one cell more than the server takes", true, isRefused(gadgetMost + 1, true));
+
+        int templateMost = BG2GadgetHelper.MAX_TEMPLATE_NBT_BYTES / 4;
+        CHECKS.eq("a box that may still fit", false, isRefused(templateMost, false));
+        CHECKS.eq("the first box refused", true, isRefused(templateMost + 1, false));
+        CHECKS.eq("is one no template can carry", true,
+                smallestTemplateBytes(templateMost + 1) > BG2GadgetHelper.MAX_TEMPLATE_NBT_BYTES);
+    }
+}

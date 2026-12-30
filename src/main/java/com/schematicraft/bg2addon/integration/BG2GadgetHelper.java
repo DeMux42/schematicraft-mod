@@ -34,7 +34,7 @@ public class BG2GadgetHelper {
 
     private static final int NBT_PACKET_LIMIT_BYTES = 2 * 1024 * 1024;
     private static final int NBT_SAFETY_MARGIN_BYTES = 16 * 1024;
-    static final int MAX_TEMPLATE_NBT_BYTES = NBT_PACKET_LIMIT_BYTES - NBT_SAFETY_MARGIN_BYTES;
+    public static final int MAX_TEMPLATE_NBT_BYTES = NBT_PACKET_LIMIT_BYTES - NBT_SAFETY_MARGIN_BYTES;
 
     private static final int TEMPLATE_SLOT = 1;
 

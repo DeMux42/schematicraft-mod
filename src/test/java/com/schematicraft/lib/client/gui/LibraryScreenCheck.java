@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 public final class LibraryScreenCheck {
     private static final Checks CHECKS = new Checks("LibraryScreenCheck");
@@ -58,6 +59,7 @@ public final class LibraryScreenCheck {
         clicksLandWhereButtonsAreDrawn();
         uploadAndLoadEndAtTheirBorders();
         theBlockerIsOnTheButton();
+        aBoxThatCannotLoadIsSaidBeforeTheDownload();
         hiddenBundlesOpenFromTheKeyboard();
         thePreviewOnlyPromisesWhatItCanDo();
         refusedScreenshotsAreSaidOnce();
@@ -341,6 +343,24 @@ public final class LibraryScreenCheck {
                         "minecraft:crafting_table", "minecraft:paper"),
                 ScreenStage.draw(open, -1, -1).stream().filter(d -> d.kind().equals("item"))
                         .map(Draw::text).toList());
+    }
+
+    private static void aBoxThatCannotLoadIsSaidBeforeTheDownload() {
+        slot = new ItemStack(Items.PAPER);
+        blocker = null;
+        LibraryScreen.setLoadLimits(TABLE, new LoadLimits(0, 0, 8 * 1024, 1024));
+        LibraryScreen screen = screen(960, 540, false, table());
+        String refusal = "Too big for Template Manager: 55 KB (limit 8 KB)";
+        CHECKS.eq("the load button is off", false,
+                tabRound(screen, 0).contains("Load into Template, Template Manager button"));
+        Draw button = drawnButton(screen, "Load into", GuiColors.BTN_DISABLED_BG);
+        CHECKS.eq("the button says why", true,
+                ScreenStage.draw(screen, button.x() + 1, button.y() + 1).stream()
+                        .filter(draw -> draw.kind().equals("tooltip")).map(Draw::text)
+                        .collect(Collectors.joining(" ")).contains(refusal));
+        press(screen, GLFW.GLFW_KEY_ENTER);
+        CHECKS.eq("Enter says why and downloads nothing", true, says(screen, refusal));
+        LibraryScreen.setLoadLimits(TABLE, LoadLimits.UNLIMITED);
     }
 
     private static void hiddenBundlesOpenFromTheKeyboard() {

@@ -45,7 +45,7 @@ public final class CreateClientSetup {
         LibraryScreen.setLoadHandler(TARGET,
                 (target, download, title, wanted) ->
                         loadIntoCreate(download.data(), title, wanted));
-        LibraryScreen.setLoadLimits(TARGET, new LoadLimits(0, 0, 64 * 1024 * 1024));
+        LibraryScreen.setLoadLimits(TARGET, new LoadLimits(0, 0, 0, 64 * 1024 * 1024));
 
         TargetCatalog.register(new TargetCatalog.Entry(
                 TARGET, TABLE_DEVICE, "create:schematic_table",
