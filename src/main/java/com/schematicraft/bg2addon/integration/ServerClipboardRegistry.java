@@ -12,41 +12,16 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Server-side ownership and retention for Schematicraft clipboard snapshots.
- *
- * <p>Clipboard snapshots live in BG2 world data, which is keyed only by UUID and
- * has no concept of an owner. This registry adds the two things that storage
- * does not provide:
- *
- * <ul>
- *   <li><b>Ownership.</b> Every snapshot records the player who created it, so a
- *       load request for someone else's UUID can be refused.</li>
- *   <li><b>Retention.</b> Each player keeps a bounded number of snapshots, and
- *       evicted snapshots are deleted from world data rather than left behind.</li>
- * </ul>
- *
- * <p>Snapshots are session scoped. They are removed when the player disconnects,
- * because the client-side clipboard list is in memory only and does not survive
- * a restart either.
- */
 public final class ServerClipboardRegistry {
 
-    /** Snapshots retained per player before the oldest is deleted. */
     private static final int MAX_PER_PLAYER = 20;
 
-    /** Insertion-ordered snapshot UUIDs per player. */
     private static final Map<UUID, Deque<UUID>> BY_PLAYER = new ConcurrentHashMap<>();
 
-    /** Snapshot UUID to owning player, for constant-time authorization. */
     private static final Map<UUID, UUID> OWNERS = new ConcurrentHashMap<>();
 
     private ServerClipboardRegistry() {}
 
-    /**
-     * Record a new snapshot for a player and delete the oldest if the per-player
-     * limit is exceeded.
-     */
     public static void record(UUID playerId, UUID clipboardUuid, ServerLevel overworld) {
         if (playerId == null || clipboardUuid == null) {
             return;
@@ -72,7 +47,6 @@ public final class ServerClipboardRegistry {
         }
     }
 
-    /** Whether the player created this snapshot. */
     public static boolean isOwner(UUID playerId, UUID clipboardUuid) {
         if (playerId == null || clipboardUuid == null) {
             return false;
@@ -80,10 +54,6 @@ public final class ServerClipboardRegistry {
         return playerId.equals(OWNERS.get(clipboardUuid));
     }
 
-    /**
-     * Delete every snapshot owned by a player. Called on disconnect so world
-     * data does not accumulate across sessions.
-     */
     public static void forgetPlayer(UUID playerId, ServerLevel overworld) {
         if (playerId == null) {
             return;
@@ -110,10 +80,6 @@ public final class ServerClipboardRegistry {
         }
     }
 
-    /**
-     * Remove a snapshot from BG2 world data.
-     * {@code getCopyPasteList(uuid, true)} removes the entry and marks the data dirty.
-     */
     private static void deleteSnapshot(UUID clipboardUuid, ServerLevel overworld) {
         if (overworld == null) {
             return;

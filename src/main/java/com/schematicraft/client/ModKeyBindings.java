@@ -5,7 +5,6 @@ import com.schematicraft.SchematiCraftMod;
 import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
 
-/** Shared controls available regardless of which editor is installed. */
 public final class ModKeyBindings {
     private static final String CATEGORY = "key." + SchematiCraftMod.MODID + ".category";
 

@@ -8,9 +8,6 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.UUID;
 
-/**
- * Client-to-server: request loading a clipboard entry's template data into the current gadget.
- */
 public record LoadClipboardPayload(
         UUID sourceGadgetUuid
 ) implements CustomPacketPayload {

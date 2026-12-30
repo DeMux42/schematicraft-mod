@@ -9,9 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.UUID;
 
-/**
- * Server-to-client: syncs clipboard StatePos data so the client can render a 3D preview.
- */
 public record SyncClipboardDataPayload(
         UUID clipboardUuid,
         UUID copyUuid,
