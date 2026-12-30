@@ -5,6 +5,7 @@ import com.schematicraft.bg2addon.integration.TemplateCheck;
 import com.schematicraft.bg2addon.mixin.OverlayTargetCheck;
 import com.schematicraft.create.core.SchematicFolderCheck;
 import com.schematicraft.create.core.WatchedFileCheck;
+import com.schematicraft.lib.client.gui.LibraryScreenCheck;
 import com.schematicraft.upload.ParcelCheck;
 
 public final class SelfChecks {
@@ -15,5 +16,6 @@ public final class SelfChecks {
         WatchedFileCheck.main(args);
         TemplateCheck.main(args);
         OverlayTargetCheck.main(args);
+        LibraryScreenCheck.main(args);
     }
 }

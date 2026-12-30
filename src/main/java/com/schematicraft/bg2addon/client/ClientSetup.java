@@ -76,7 +76,7 @@ public final class ClientSetup {
                 new TargetCatalog.Receiver(
                         () -> BG2GadgetHelper.templateSlotContents(
                                 Minecraft.getInstance().player),
-                        "Template", "Needs paper")));
+                        "Needs paper")));
 
         EditorJourney.registerHeldResolver(ClientSetup::resolveHeldJourney);
         ServerMode.registerCapabilityProbe(() -> {
@@ -100,7 +100,7 @@ public final class ClientSetup {
         return new EditorJourney(
                 TargetDevice.of(GADGET_TARGET, TargetDevice.Mode.SERVER,
                         LoadBlockers.gadget(gadget)),
-                new GadgetUploadSource(gadget), null, null);
+                new GadgetUploadSource(), null, null);
     }
 
     public static EditorJourney templateJourney(AbstractContainerScreen<?> manager) {
@@ -131,14 +131,8 @@ public final class ClientSetup {
     }
 
     private static final class GadgetUploadSource implements UploadSource {
-        private final ItemStack icon;
-
-        private GadgetUploadSource(ItemStack gadget) {
-            this.icon = gadget.copy();
-        }
-
         @Override public String displayName() { return GADGET_DEVICE; }
-        @Override public ItemStack icon() { return icon; }
+        @Override public ItemStack icon() { return TargetCatalog.get(GADGET_TARGET).icon(); }
 
         @Override
         public List<Candidate> listCandidates() {
@@ -190,7 +184,7 @@ public final class ClientSetup {
         }
 
         @Override public String displayName() { return TEMPLATE_DEVICE; }
-        @Override public ItemStack icon() { return slot().copy(); }
+        @Override public ItemStack icon() { return TargetCatalog.get(TEMPLATE_TARGET).icon(); }
 
         @Override
         public List<Candidate> listCandidates() {

@@ -19,8 +19,6 @@ import com.schematicraft.upload.Parcel;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import org.slf4j.Logger;
@@ -131,9 +129,7 @@ public final class CreateClientSetup {
 
         @Override
         public ItemStack icon() {
-            var item = BuiltInRegistries.ITEM.get(
-                    ResourceLocation.fromNamespaceAndPath("create", "schematic"));
-            return item == null ? ItemStack.EMPTY : new ItemStack(item);
+            return TargetCatalog.get(TARGET).icon();
         }
 
         @Override public boolean isReady() {
