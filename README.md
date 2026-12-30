@@ -92,7 +92,7 @@ This is an alpha. It works, but expect rough edges, and the config format may st
 1. Download the latest `schematicraft-1.21.1-<version>.jar` from the [releases page][releases-url].
 2. Drop it into your `mods` folder.
 3. Launch Minecraft and press <kbd>N</kbd>.
-4. Paste your API key from [schematicraft.com/account](https://schematicraft.com/account) and choose Validate.
+4. Paste your API key from [schematicraft.com/account](https://schematicraft.com/account) and choose Connect.
 
 Your library loads as soon as the key is accepted. The key is stored in `config/schematicraft.properties` and is sent only to the endpoint named in that file.
 
