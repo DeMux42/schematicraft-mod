@@ -14,26 +14,8 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
-/**
- * Adds a Schematicraft entry to BG2's Copy/Paste gadget radial menu.
- *
- * The radial is a launcher, not a second library UI. BG2's own mode wheel is
- * left completely intact; we only add one button that opens the shared
- * {@link LibraryScreen} with the gadget as the load target. All browsing,
- * searching, palette apply, and upload live in that one screen.
- *
- * Registered manually from the mod entrypoint so this class is only loaded when
- * Building Gadgets 2 is installed.
- */
 public class ScreenInterceptor {
 
-    /**
-     * Reserved diameter for BG2's mode wheel.
-     *
-     * The radial has no rectangular panel, but it does own the center of the
-     * screen. Reserving a nominal diameter keeps the button clear of the ring at
-     * small window sizes, where the plain three-quarter line would clip it.
-     */
     private static final int MODE_WHEEL_DIAMETER = 160;
 
     public static void onScreenOpen(ScreenEvent.Init.Post event) {
@@ -47,7 +29,6 @@ public class ScreenInterceptor {
         if (!(gadget.getItem() instanceof GadgetCopyPaste)
                 && !(gadget.getItem() instanceof GadgetCutPaste)) return;
 
-        // Standard placement, clear of BG2's mode wheel in the screen center.
         int x = SchematicraftButton.centeredX(screen.width);
         int y = SchematicraftButton.standardY(screen.height, MODE_WHEEL_DIAMETER);
 

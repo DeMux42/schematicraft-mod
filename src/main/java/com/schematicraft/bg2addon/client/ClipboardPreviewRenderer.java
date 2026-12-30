@@ -22,23 +22,15 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
-/**
- * Renders a 3D rotating preview of clipboard entries using BG2's VBORenderer.
- * Singleton. Maintains its own client-side cache of StatePos data received
- * from the server via SyncClipboardDataPayload.
- */
 public class ClipboardPreviewRenderer {
 
     private static final ClipboardPreviewRenderer INSTANCE = new ClipboardPreviewRenderer();
     public static ClipboardPreviewRenderer get() { return INSTANCE; }
 
-    /** Maximum cached previews. The server retains fewer snapshots per player. */
     private static final int MAX_CACHED_PREVIEWS = 32;
 
-    /** Client-side cache of StatePos data keyed by clipboard UUID */
     private final Map<UUID, ArrayList<StatePos>> clientCache = new ConcurrentHashMap<>();
 
-    /** Insertion order for bounding {@link #clientCache}. */
     private final java.util.Deque<UUID> cacheOrder = new java.util.ArrayDeque<>();
 
     private UUID preparedUuid = null;
@@ -46,10 +38,8 @@ public class ClipboardPreviewRenderer {
 
     private float rotationAngle = 0f;
 
-    /** Midpoint of the current build for centering */
     private float midX, midY, midZ;
 
-    /** Max extent for camera distance calculation */
     private float maxExtent;
 
     private ClipboardPreviewRenderer() {}
@@ -59,7 +49,6 @@ public class ClipboardPreviewRenderer {
             return;
         }
 
-        // Bound the cache so repeated copies cannot grow it without limit.
         synchronized (cacheOrder) {
             if (clientCache.put(uuid, data) == null) {
                 cacheOrder.addLast(uuid);
@@ -77,7 +66,6 @@ public class ClipboardPreviewRenderer {
         return clientCache.get(uuid);
     }
 
-    /** Drop all cached preview data, for example on disconnect. */
     public void clearClientData() {
         synchronized (cacheOrder) {
             clientCache.clear();
@@ -85,9 +73,6 @@ public class ClipboardPreviewRenderer {
         }
     }
 
-    /**
-     * Build VBOs for rendering a clipboard entry's 3D preview.
-     */
     public void prepareForEntry(ClipboardEntry entry) {
         if (entry == null) {
             preparedUuid = null;
@@ -105,17 +90,12 @@ public class ClipboardPreviewRenderer {
 
         try {
             Minecraft mc = Minecraft.getInstance();
-            // Try player's hand first, fall back to any CopyPaste gadget in inventory
             ItemStack gadgetStack = BaseGadget.getGadget(mc.player);
             if (gadgetStack.isEmpty()) {
-                // In Template Manager mode, the gadget is in the container slot, not in hand.
-                // VBORenderer needs a non-empty gadget stack but only uses it for isExchanging check.
-                // Create a dummy CopyPaste gadget stack.
                 gadgetStack = new ItemStack(com.direwolf20.buildinggadgets2.setup.Registration.CopyPaste_Gadget.get());
             }
             if (gadgetStack.isEmpty()) return;
 
-            // Calculate bounding box for centering
             int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
             int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
             for (StatePos sp : data) {
@@ -138,7 +118,6 @@ public class ClipboardPreviewRenderer {
             VBORenderer.generateRender(mc.level, BlockPos.ZERO, gadgetStack, 1f, data, vertexBuffers);
             this.vertexBuffers = vertexBuffers;
             preparedUuid = uuid;
-
         } catch (Exception e) {
             SchematiCraftBG2.LOGGER.debug("Failed to prepare preview for {}: {}", uuid, e.getMessage());
             preparedUuid = null;
@@ -198,7 +177,6 @@ public class ClipboardPreviewRenderer {
             RenderSystem.applyModelViewMatrix();
             RenderSystem.viewport(0, 0, mc.getWindow().getWidth(), mc.getWindow().getHeight());
             RenderSystem.restoreProjectionMatrix();
-
         } catch (Exception e) {
             RenderSystem.viewport(0, 0, mc.getWindow().getWidth(), mc.getWindow().getHeight());
             RenderSystem.restoreProjectionMatrix();
