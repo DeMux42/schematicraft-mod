@@ -13,13 +13,14 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 
 public class TemplateManagerIntegration {
 
-    private static final int TEMPLATE_MANAGER_PANEL_HEIGHT = 166;
+    static final int NAME_FIELD_ABOVE_GUI_TOP = 5;
+    static final int PANEL_BOTTOM_BELOW_GUI_TOP = 203;
 
     public static void onScreenInit(ScreenEvent.Init.Post event) {
         if (!(event.getScreen() instanceof TemplateManagerGUI gui)) return;
 
         int btnX = SchematicraftButton.centeredX(gui.width);
-        int btnY = SchematicraftButton.standardY(gui.height, TEMPLATE_MANAGER_PANEL_HEIGHT);
+        int btnY = buttonY(gui.height, gui.getGuiTop());
 
         if (!ModConfig.hasApiKey()) {
             event.addListener(Button.builder(
@@ -41,5 +42,10 @@ public class TemplateManagerIntegration {
                         + "Loads into the template slot, so put paper there first. "
                         + "No gadget needed.")))
                 .build());
+    }
+
+    static int buttonY(int screenHeight, int guiTop) {
+        return SchematicraftButton.outsideY(screenHeight, guiTop - NAME_FIELD_ABOVE_GUI_TOP,
+                guiTop + PANEL_BOTTOM_BELOW_GUI_TOP);
     }
 }

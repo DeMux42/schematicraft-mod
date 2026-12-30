@@ -12,6 +12,8 @@ import com.schematicraft.lib.core.UploadOutcome;
 import com.schematicraft.lib.core.UploadRequest;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -58,6 +60,7 @@ public final class LibraryScreenCheck {
         myLibraryStartsOnItsFirstBuild();
         resultsShowInTheFrameTheyArrive();
         theSearchBoxSaysWhatItSearches();
+        anEmptyFieldKeepsItsHint();
         clicksLandWhereButtonsAreDrawn();
         uploadAndLoadEndAtTheirBorders();
         theBlockerIsOnTheButton();
@@ -293,6 +296,27 @@ public final class LibraryScreenCheck {
         CHECKS.eq("the hint shows in the empty box", true, says(screen, Words.SEARCH_HINT));
         screen.charTyped('b', 0);
         CHECKS.eq("typing replaces the hint", false, says(screen, Words.SEARCH_HINT));
+    }
+
+    private static void anEmptyFieldKeepsItsHint() {
+        ready(false);
+        UploadScreen.open(table(), null);
+        Screen form = ScreenStage.OPENED.getLast();
+        form.init(Minecraft.getInstance(), 480, 270);
+        EditBox title = (EditBox) form.getFocused();
+        CHECKS.eq("the focused title says what it is", List.of("Title (required)"),
+                shownIn(title));
+        title.setValue("Hut");
+        CHECKS.eq("the title replaces it", List.of("Hut"), shownIn(title));
+        title.setValue("");
+        title.setFocused(false);
+        CHECKS.eq("it is said once without focus", List.of("Title (required)"), shownIn(title));
+    }
+
+    private static List<String> shownIn(EditBox field) {
+        return ScreenStage.record(graphics -> field.render(graphics, -1, -1, 0)).stream()
+                .filter(draw -> draw.kind().equals("text") && !draw.text().equals("_"))
+                .map(Draw::text).toList();
     }
 
     private static void clicksLandWhereButtonsAreDrawn() {

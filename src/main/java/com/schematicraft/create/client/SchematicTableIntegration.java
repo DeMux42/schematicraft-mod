@@ -20,8 +20,6 @@ import java.util.List;
 public class SchematicTableIntegration {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    private static final int WINDOW_GAP = 4;
-
     private static String pendingSelection = null;
 
     public static void selectAfterRefresh(String fileName) {
@@ -34,7 +32,8 @@ public class SchematicTableIntegration {
         applyPendingSelection(screen);
 
         int btnX = SchematicraftButton.centeredX(screen.width);
-        int btnY = buttonY(screen);
+        int btnY = SchematicraftButton.outsideY(screen.height, screen.getGuiTop(),
+                screen.getGuiTop() + screen.getYSize());
         boolean configured = ModConfig.hasApiKey();
         event.addListener(Button.builder(
                 SchematicraftButton.label(configured),
@@ -47,14 +46,6 @@ public class SchematicTableIntegration {
                                 + "and selected here automatically.")
                         : SchematicraftButton.setupTooltip()))
                 .build());
-    }
-
-    private static int buttonY(SchematicTableScreen screen) {
-        int below = screen.getGuiTop() + screen.getYSize() + WINDOW_GAP;
-        if (below + SchematicraftButton.HEIGHT <= screen.height) return below;
-        int above = screen.getGuiTop() - WINDOW_GAP - SchematicraftButton.HEIGHT;
-        if (above >= 0) return above;
-        return Math.max(0, screen.height - SchematicraftButton.HEIGHT);
     }
 
     private static void open(SchematicTableScreen screen) {

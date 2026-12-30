@@ -20,6 +20,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.IntUnaryOperator;
 
 final class ScreenStage {
@@ -45,8 +46,12 @@ final class ScreenStage {
     }
 
     static List<Draw> draw(Screen screen, int mouseX, int mouseY) {
+        return record(graphics -> screen.render(graphics, mouseX, mouseY, 0));
+    }
+
+    static List<Draw> record(Consumer<GuiGraphics> drawing) {
         Recorder recorder = new Recorder();
-        screen.render(recorder, mouseX, mouseY, 0);
+        drawing.accept(recorder);
         return recorder.draws;
     }
 

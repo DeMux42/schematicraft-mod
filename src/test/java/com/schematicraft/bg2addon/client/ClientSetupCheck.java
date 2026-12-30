@@ -3,6 +3,7 @@ package com.schematicraft.bg2addon.client;
 import com.schematicraft.Checks;
 import com.schematicraft.bg2addon.integration.BG2GadgetHelper;
 import com.schematicraft.bg2addon.network.ServerOperationLimits;
+import com.schematicraft.lib.client.gui.SchematicraftButton;
 import net.minecraft.nbt.CompoundTag;
 
 public final class ClientSetupCheck {
@@ -10,7 +11,21 @@ public final class ClientSetupCheck {
 
     public static void main(String[] args) {
         onlyBoxesThatCannotLoadAreRefused();
+        theButtonStaysOffThePanel();
         CHECKS.finish();
+    }
+
+    private static void theButtonStaysOffThePanel() {
+        int wrong = 0;
+        for (int height = 240; height <= 1440; height++) {
+            int guiTop = (height - 166) / 2;
+            int top = TemplateManagerIntegration.buttonY(height, guiTop);
+            int bottom = top + SchematicraftButton.HEIGHT;
+            boolean above = bottom <= guiTop - TemplateManagerIntegration.NAME_FIELD_ABOVE_GUI_TOP;
+            boolean below = top >= guiTop + TemplateManagerIntegration.PANEL_BOTTOM_BELOW_GUI_TOP;
+            if (top < 0 || bottom > height || !above && !below) wrong++;
+        }
+        CHECKS.eq("the button is on screen and clear of the panel at every height", 0, wrong);
     }
 
     private static boolean isRefused(int boxCells, boolean gadget) {
