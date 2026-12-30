@@ -8,7 +8,11 @@ import com.schematicraft.lib.client.gui.LoadLimits;
 import com.schematicraft.lib.client.gui.TargetCatalog;
 import com.schematicraft.lib.client.gui.TargetDevice;
 import com.schematicraft.lib.client.gui.UploadSource;
-import com.schematicraft.lib.network.SchematiCraftAPIWrapper;
+import com.schematicraft.lib.client.gui.Words;
+import com.schematicraft.lib.core.UploadOutcome;
+import com.schematicraft.lib.core.UploadRequest;
+import com.schematicraft.upload.EditorUpload;
+import com.schematicraft.upload.Parcel;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -143,19 +147,24 @@ public final class CreateClientSetup {
             return "Select a schematic file in Create first";
         }
 
+        @Nullable
         @Override
-        public CompletableFuture<Boolean> upload(
-                String candidateId, String title, String description,
-                String bundleId, List<Path> images) {
+        public String preferredCandidateId() {
             Path current = currentFile();
-            if (current == null || !current.toString().equals(candidateId)) {
-                return CompletableFuture.failedFuture(
-                        new IllegalStateException(
-                                "Create selection changed. Reopen upload and try again."));
-            }
-            return SchematiCraftAPIWrapper.get().uploadFile(
-                    current, title, description, "1.21.1", "neoforge",
-                    bundleId, images);
+            return current == null ? null : current.toString();
+        }
+
+        @Override
+        public boolean stillUploadable(String candidateId) {
+            return candidateId.equals(preferredCandidateId());
+        }
+
+        @Override
+        public CompletableFuture<UploadOutcome> submit(UploadRequest request) {
+            return stillUploadable(request.buildId())
+                    ? EditorUpload.send(Parcel.existingFile(
+                            Path.of(request.buildId()), request.images()), request)
+                    : EditorUpload.refused(Words.BUILD_UNAVAILABLE);
         }
 
         @Nullable

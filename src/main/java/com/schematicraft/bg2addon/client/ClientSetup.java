@@ -1,16 +1,14 @@
 package com.schematicraft.bg2addon.client;
 
-import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
-import com.direwolf20.buildinggadgets2.common.items.GadgetCopyPaste;
-import com.direwolf20.buildinggadgets2.common.items.GadgetCutPaste;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2DataClient;
-import com.direwolf20.buildinggadgets2.util.GadgetNBT;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.schematicraft.bg2addon.SchematiCraftBG2;
-import com.schematicraft.bg2addon.core.ClipboardEntry;
+import com.schematicraft.bg2addon.core.LoadReceiver;
 import com.schematicraft.bg2addon.core.SchematiCraftState;
+import com.schematicraft.bg2addon.core.TemplateCopy;
+import com.schematicraft.bg2addon.core.UploadableCopies;
 import com.schematicraft.bg2addon.integration.BG2GadgetHelper;
 import com.schematicraft.bg2addon.network.LoadTemplatePayload;
 import com.schematicraft.lib.client.gui.EditorJourney;
@@ -19,25 +17,31 @@ import com.schematicraft.lib.client.gui.LoadLimits;
 import com.schematicraft.lib.client.gui.TargetCatalog;
 import com.schematicraft.lib.client.gui.TargetDevice;
 import com.schematicraft.lib.client.gui.UploadSource;
+import com.schematicraft.lib.client.gui.Words;
+import com.schematicraft.lib.core.UploadOutcome;
+import com.schematicraft.lib.core.UploadRequest;
 import com.schematicraft.lib.network.ServerMode;
+import com.schematicraft.upload.EditorUpload;
+import com.schematicraft.upload.Parcel;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
 import javax.annotation.Nullable;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 
 public final class ClientSetup {
     public static final TargetDevice.Type GADGET_TARGET =
@@ -52,9 +56,9 @@ public final class ClientSetup {
 
     public static void onClientSetup(FMLClientSetupEvent event) {
         LibraryScreen.setLoadHandler(TEMPLATE_TARGET,
-                bg2LoadHandler(BG2GadgetHelper.Destination.TEMPLATE));
+                bg2LoadHandler(BG2GadgetHelper::sendToTemplate));
         LibraryScreen.setLoadHandler(GADGET_TARGET,
-                bg2LoadHandler(BG2GadgetHelper.Destination.GADGET));
+                bg2LoadHandler(BG2GadgetHelper::sendToGadget));
 
         LoadLimits limits = new LoadLimits(
                 100_000, 500_000, 8 * 1024 * 1024,
@@ -87,77 +91,73 @@ public final class ClientSetup {
 
     @Nullable
     public static EditorJourney resolveHeldJourney(Player player) {
-        ItemStack gadget = BaseGadget.getGadget(player);
-        if (!isSupportedGadget(gadget)) return null;
+        ItemStack gadget = BG2GadgetHelper.heldGadget(player);
+        if (gadget.isEmpty()) return null;
 
         if (!ServerMode.isDirectModeAvailable()) {
-            return new EditorJourney(TargetDevice.none(), null, null,
-                    "Direct gadget loading needs Schematicraft on the server. "
-                            + "Use a Template Manager instead.");
+            return new EditorJourney(TargetDevice.blocked(GADGET_TARGET,
+                    LoadBlockers.SERVER_LACKS_MOD, null), null, null, null);
         }
 
         return new EditorJourney(
-                TargetDevice.of(GADGET_TARGET, TargetDevice.Mode.SERVER),
+                TargetDevice.of(GADGET_TARGET, TargetDevice.Mode.SERVER,
+                        LoadBlockers.gadget(gadget)),
                 new GadgetUploadSource(gadget), null, null);
     }
 
-    public static EditorJourney templateJourney(Screen manager) {
+    public static EditorJourney templateJourney(AbstractContainerScreen<?> manager) {
         return new EditorJourney(
-                TargetDevice.of(TEMPLATE_TARGET, TargetDevice.Mode.CLIENT_ONLY),
-                new TemplateUploadSource(), manager, null);
-    }
-
-    private static boolean isSupportedGadget(ItemStack stack) {
-        return !stack.isEmpty() && (stack.getItem() instanceof GadgetCopyPaste
-                || stack.getItem() instanceof GadgetCutPaste);
+                TargetDevice.of(TEMPLATE_TARGET, TargetDevice.Mode.CLIENT_ONLY,
+                        LoadBlockers.template(manager.getMenu())),
+                new TemplateUploadSource(manager.getMenu()), manager, null);
     }
 
     private static LibraryScreen.LoadHandler bg2LoadHandler(
-            BG2GadgetHelper.Destination destination) {
+            Function<CompoundTag, CustomPacketPayload> payload) {
         return (target, data, schematicName) -> {
-            Player player = Minecraft.getInstance().player;
-            if (player == null) return LibraryScreen.LoadResult.failure("No player");
+            String blocker = target.loadBlocker();
+            if (blocker != null) return LibraryScreen.LoadResult.failure(blocker);
 
             List<String> droppedTypes = validateBlockNames(data);
-            String error = BG2GadgetHelper.loadTemplate(player, data, destination);
+            String error = BG2GadgetHelper.loadTemplate(data, payload);
             if (error != null) return LibraryScreen.LoadResult.failure(error);
             return droppedTypes.isEmpty()
                     ? LibraryScreen.LoadResult.dispatched(0)
                     : LibraryScreen.LoadResult.dispatchedPartial(0, droppedTypes);
         };
     }
+
     private static final class GadgetUploadSource implements UploadSource {
-        private final UUID preferredGadget;
         private final ItemStack icon;
 
         private GadgetUploadSource(ItemStack gadget) {
-            this.preferredGadget = GadgetNBT.getUUID(gadget);
             this.icon = gadget.copy();
         }
 
         @Override public String displayName() { return GADGET_DEVICE; }
         @Override public ItemStack icon() { return icon; }
-        @Override public boolean isReady() {
-            for (ClipboardEntry clip : SchematiCraftState.get().getClipboard()) {
-                ArrayList<StatePos> data = ClipboardPreviewRenderer.get()
-                        .getClientData(clip.getGadgetUuid());
-                if (data != null && !data.isEmpty()) return true;
-            }
-            return false;
-        }
 
         @Override
         public List<Candidate> listCandidates() {
-            List<ClipboardEntry> clips = new ArrayList<>(
-                    SchematiCraftState.get().getClipboard());
-            clips.sort(Comparator.comparing(
-                    clip -> !clip.getGadgetUuid().equals(preferredGadget)));
-            List<Candidate> out = new ArrayList<>();
-            for (ClipboardEntry clip : clips) {
-                out.add(new Candidate(clip.getGadgetUuid().toString(),
-                        clip.getDisplayName(), clip.getTimeAgo()));
-            }
-            return out;
+            return UploadableCopies.among(SchematiCraftState.get().getClipboard(),
+                            GadgetUploadSource::hasBlocks).stream()
+                    .map(copy -> new Candidate(copy.getGadgetUuid().toString(),
+                            copy.getDisplayName(), copy.getTimeAgo()))
+                    .toList();
+        }
+
+        @Nullable
+        @Override
+        public String preferredCandidateId() {
+            ItemStack held = BG2GadgetHelper.heldGadget(Minecraft.getInstance().player);
+            UUID snapshot = UploadableCopies.snapshotOf(BG2GadgetHelper.copyOf(held),
+                    SchematiCraftState.get().getClipboard(), GadgetUploadSource::hasBlocks);
+            return snapshot == null ? null : snapshot.toString();
+        }
+
+        @Override
+        public boolean stillUploadable(String candidateId) {
+            return hasBlocks(UUID.fromString(candidateId));
         }
 
         @Override public String emptyHint() {
@@ -165,44 +165,51 @@ public final class ClientSetup {
         }
 
         @Override
-        public CompletableFuture<Boolean> upload(
-                String candidateId, String title, String description,
-                String bundleId, List<Path> images) {
-            UUID id;
-            try {
-                id = UUID.fromString(candidateId);
-            } catch (IllegalArgumentException e) {
-                return CompletableFuture.failedFuture(
-                        new IllegalStateException("Invalid gadget copy"));
-            }
-            ArrayList<StatePos> data = ClipboardPreviewRenderer.get().getClientData(id);
-            return uploadStatePositions(data, title, description, bundleId, images,
-                    "Re-copy the build and try again");
+        public CompletableFuture<UploadOutcome> submit(UploadRequest request) {
+            return sendBlocks(blocksOf(UUID.fromString(request.buildId())), request);
+        }
+
+        private static boolean hasBlocks(UUID snapshot) {
+            return !isEmpty(blocksOf(snapshot));
+        }
+
+        @Nullable
+        private static ArrayList<StatePos> blocksOf(UUID snapshot) {
+            return ClipboardPreviewRenderer.get().getClientData(snapshot);
         }
     }
 
     private static final class TemplateUploadSource implements UploadSource {
+        private final AbstractContainerMenu manager;
+
+        private TemplateUploadSource(AbstractContainerMenu manager) {
+            this.manager = manager;
+        }
+
         @Override public String displayName() { return TEMPLATE_DEVICE; }
-        @Override public ItemStack icon() {
-            return BG2GadgetHelper.templateSlotContents(Minecraft.getInstance().player).copy();
-        }
-        @Override public boolean isReady() {
-            ItemStack stack = icon();
-            if (stack.isEmpty()) return false;
-            ArrayList<StatePos> data = BG2DataClient.getLookupFromUUID(
-                    GadgetNBT.getUUID(stack));
-            return data != null && !data.isEmpty();
-        }
+        @Override public ItemStack icon() { return slot().copy(); }
 
         @Override
         public List<Candidate> listCandidates() {
-            ItemStack stack = icon();
-            if (stack.isEmpty()) return List.of();
-            UUID id = GadgetNBT.getUUID(stack);
-            ArrayList<StatePos> data = BG2DataClient.getLookupFromUUID(id);
-            if (data == null || data.isEmpty()) return List.of();
-            return List.of(new Candidate(id.toString(),
-                    stack.getHoverName().getString(), data.size() + " blocks"));
+            TemplateCopy inSlot = copyInSlot();
+            if (inSlot == null || !stillUploadable(inSlot.id())) return List.of();
+            return List.of(new Candidate(inSlot.id(), slot().getHoverName().getString(),
+                    blocksOf(inSlot).size() + " blocks"));
+        }
+
+        @Nullable
+        @Override
+        public String preferredCandidateId() {
+            TemplateCopy inSlot = copyInSlot();
+            return inSlot != null && stillUploadable(inSlot.id()) ? inSlot.id() : null;
+        }
+
+        @Override
+        public boolean stillUploadable(String candidateId) {
+            TemplateCopy wanted = TemplateCopy.parse(candidateId);
+            return wanted != null && !isEmpty(blocksOf(wanted))
+                    && wanted.isUploadable(BG2DataClient.getCopyUUID(wanted.template()),
+                            isManagerOpen(), copyInSlot());
         }
 
         @Override public String emptyHint() {
@@ -210,39 +217,45 @@ public final class ClientSetup {
         }
 
         @Override
-        public CompletableFuture<Boolean> upload(
-                String candidateId, String title, String description,
-                String bundleId, List<Path> images) {
-            UUID id;
-            try {
-                id = UUID.fromString(candidateId);
-            } catch (IllegalArgumentException e) {
-                return CompletableFuture.failedFuture(
-                        new IllegalStateException("Invalid template"));
-            }
+        public CompletableFuture<UploadOutcome> submit(UploadRequest request) {
+            return stillUploadable(request.buildId())
+                    ? sendBlocks(blocksOf(TemplateCopy.parse(request.buildId())), request)
+                    : EditorUpload.refused(Words.BUILD_UNAVAILABLE);
+        }
 
-            ItemStack current = BG2GadgetHelper.templateSlotContents(
-                    Minecraft.getInstance().player);
-            if (current.isEmpty() || !id.equals(GadgetNBT.getUUID(current))) {
-                return CompletableFuture.failedFuture(
-                        new IllegalStateException(
-                                "Template slot changed. Reopen upload and try again."));
-            }
+        private boolean isManagerOpen() {
+            return BG2GadgetHelper.isOpen(manager, Minecraft.getInstance().player);
+        }
 
-            ArrayList<StatePos> data = BG2DataClient.getLookupFromUUID(id);
-            return uploadStatePositions(data, title, description, bundleId, images,
-                    "Template data is not ready. Reopen the manager and try again.");
+        private ItemStack slot() {
+            return isManagerOpen()
+                    ? BG2GadgetHelper.templateSlotContents(Minecraft.getInstance().player)
+                    : ItemStack.EMPTY;
+        }
+
+        @Nullable
+        private TemplateCopy copyInSlot() {
+            LoadReceiver inSlot = BG2GadgetHelper.receiver(slot());
+            return inSlot.id() == null || inSlot.copy() == null
+                    ? null : new TemplateCopy(inSlot.id(), inSlot.copy());
+        }
+
+        @Nullable
+        private static ArrayList<StatePos> blocksOf(TemplateCopy copy) {
+            return BG2DataClient.getLookupFromUUID(copy.template());
         }
     }
-    private static CompletableFuture<Boolean> uploadStatePositions(
-            ArrayList<StatePos> data, String title, String description,
-            String bundleId, List<Path> images, String missingHint) {
-        if (data == null || data.isEmpty()) {
-            return CompletableFuture.failedFuture(
-                    new IllegalStateException(missingHint));
-        }
-        return com.schematicraft.bg2addon.network.SchematiCraftAPIWrapper.get()
-                .uploadFromClient(data, title, description, bundleId, images);
+
+    private static boolean isEmpty(@Nullable List<StatePos> blocks) {
+        return blocks == null || blocks.isEmpty();
+    }
+
+    private static CompletableFuture<UploadOutcome> sendBlocks(
+            @Nullable ArrayList<StatePos> blocks, UploadRequest request) {
+        if (isEmpty(blocks)) return EditorUpload.refused(Words.BUILD_UNAVAILABLE);
+        return EditorUpload.send(Parcel.writtenFile(
+                target -> BG2GadgetHelper.writeBG2Json(blocks, target),
+                ".json", request.images()), request);
     }
 
     private static List<String> validateBlockNames(byte[] templateData) {

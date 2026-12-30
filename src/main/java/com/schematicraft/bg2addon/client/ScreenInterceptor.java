@@ -8,6 +8,7 @@ import com.schematicraft.lib.client.gui.LibraryScreen;
 import com.schematicraft.lib.client.gui.SchematicraftButton;
 import com.schematicraft.lib.client.screen.ApiKeyScreen;
 import com.schematicraft.lib.config.ModConfig;
+import com.schematicraft.lib.network.ServerMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -53,7 +54,9 @@ public class ScreenInterceptor {
         ).bounds(x, y, SchematicraftButton.WIDTH, SchematicraftButton.HEIGHT)
                 .tooltip(Tooltip.create(Component.literal(
                         "Browse your cloud library.\n"
-                        + "Loads into the gadget you are holding.")))
+                        + (ServerMode.isDirectModeAvailable()
+                                ? "Loads into the gadget you are holding."
+                                : LoadBlockers.SERVER_LACKS_MOD))))
                 .build());
     }
 }

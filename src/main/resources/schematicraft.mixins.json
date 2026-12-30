@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.schematicraft.bg2addon.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "RenderLevelLastMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

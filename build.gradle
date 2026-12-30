@@ -57,6 +57,8 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    addModdingDependenciesTo(sourceSets.test)
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
@@ -89,7 +91,18 @@ dependencies {
     }
 
     compileOnly 'com.google.code.gson:gson:2.10.1'
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+    testRuntimeOnly "curse.maven:building-gadgets-298187:6850515"
 }
+
+tasks.register('selfCheck', JavaExec) {
+    description = 'Runs the mod checks that need no game.'
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.schematicraft.SelfChecks'
+    systemProperty 'java.io.tmpdir', temporaryDir
+}
+tasks.named('check') { dependsOn 'selfCheck' }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
     var replaceProperties = [

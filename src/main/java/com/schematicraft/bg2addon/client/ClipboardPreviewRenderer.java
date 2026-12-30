@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.schematicraft.bg2addon.SchematiCraftBG2;
 import com.schematicraft.bg2addon.core.ClipboardEntry;
+import com.schematicraft.bg2addon.core.SnapshotCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
@@ -19,7 +20,6 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 public class ClipboardPreviewRenderer {
@@ -27,11 +27,7 @@ public class ClipboardPreviewRenderer {
     private static final ClipboardPreviewRenderer INSTANCE = new ClipboardPreviewRenderer();
     public static ClipboardPreviewRenderer get() { return INSTANCE; }
 
-    private static final int MAX_CACHED_PREVIEWS = 32;
-
-    private final Map<UUID, ArrayList<StatePos>> clientCache = new ConcurrentHashMap<>();
-
-    private final java.util.Deque<UUID> cacheOrder = new java.util.ArrayDeque<>();
+    private final SnapshotCache<ArrayList<StatePos>> clientCache = new SnapshotCache<>();
 
     private UUID preparedUuid = null;
     private Map<RenderType, VertexBuffer> vertexBuffers = null;
@@ -49,17 +45,7 @@ public class ClipboardPreviewRenderer {
             return;
         }
 
-        synchronized (cacheOrder) {
-            if (clientCache.put(uuid, data) == null) {
-                cacheOrder.addLast(uuid);
-            }
-            while (cacheOrder.size() > MAX_CACHED_PREVIEWS) {
-                UUID oldest = cacheOrder.pollFirst();
-                if (oldest != null && !oldest.equals(uuid)) {
-                    clientCache.remove(oldest);
-                }
-            }
-        }
+        clientCache.put(uuid, data);
     }
 
     public ArrayList<StatePos> getClientData(UUID uuid) {
@@ -67,10 +53,7 @@ public class ClipboardPreviewRenderer {
     }
 
     public void clearClientData() {
-        synchronized (cacheOrder) {
-            clientCache.clear();
-            cacheOrder.clear();
-        }
+        clientCache.clear();
     }
 
     public void prepareForEntry(ClipboardEntry entry) {
