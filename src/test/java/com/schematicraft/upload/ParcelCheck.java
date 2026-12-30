@@ -68,11 +68,17 @@ public final class ParcelCheck {
 
         Path existing = Files.writeString(folder.resolve("house.nbt"), BUILD);
         CHECKS.eq("existing build sent", "saved",
-                send(Parcel.existingFile(existing, List.of(good)), outbox).join());
+                send(Parcel.existingFile(() -> existing, List.of(good)), outbox).join());
         CHECKS.eq("existing files sent as they are",
                 new Parcel.Contents(existing, List.of(good)), outbox.sent);
         CHECKS.eq("existing build kept", true, Files.exists(existing));
         CHECKS.eq("original still kept", true, Files.exists(good));
+
+        Outbox untouched = new Outbox();
+        CHECKS.eq("a build gone since it was chosen", Words.BUILD_UNAVAILABLE,
+                ApiFailure.uploadRefusal(failureOf(
+                        send(Parcel.existingFile(() -> null, List.of(good)), untouched))));
+        CHECKS.eq("a build gone: nothing sent", null, untouched.sent);
     }
 
     private static void refusesBadScreenshots() throws Exception {
@@ -90,7 +96,7 @@ public final class ParcelCheck {
             List<Path> screenshots = List.of(good, bad);
             refuses("written build, " + bad.getFileName(), written(screenshots));
             refuses("existing build, " + bad.getFileName(),
-                    Parcel.existingFile(existing, screenshots));
+                    Parcel.existingFile(() -> existing, screenshots));
         }
         CHECKS.eq("bad original kept", true, Files.exists(corrupt));
         CHECKS.eq("good original kept", true, Files.exists(good));

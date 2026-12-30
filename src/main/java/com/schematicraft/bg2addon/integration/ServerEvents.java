@@ -15,8 +15,6 @@ public class ServerEvents {
         if (tickCounter < CHECK_INTERVAL_TICKS) return;
         tickCounter = 0;
 
-        if (!BG2Integration.isBG2Loaded()) return;
-
         var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
 

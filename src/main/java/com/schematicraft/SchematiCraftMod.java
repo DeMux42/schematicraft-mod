@@ -68,6 +68,8 @@ public class SchematiCraftMod {
         if (FMLEnvironment.dist.isClient()) {
             modEventBus.addListener(
                 com.schematicraft.client.ClientSetup::registerKeyMappings);
+            modEventBus.addListener(
+                com.schematicraft.client.ClientSetup::registerReloadListeners);
             NeoForge.EVENT_BUS.addListener(
                 com.schematicraft.client.GlobalClientEvents::onKeyInput);
             NeoForge.EVENT_BUS.addListener(

@@ -2,6 +2,8 @@ package com.schematicraft.create.client;
 
 import com.mojang.logging.LogUtils;
 import com.simibubi.create.foundation.utility.CreatePaths;
+import com.schematicraft.create.core.SchematicFolder;
+import com.schematicraft.create.core.WatchedFile;
 import com.schematicraft.lib.client.gui.EditorJourney;
 import com.schematicraft.lib.client.gui.LibraryScreen;
 import com.schematicraft.lib.client.gui.LoadLimits;
@@ -9,10 +11,13 @@ import com.schematicraft.lib.client.gui.TargetCatalog;
 import com.schematicraft.lib.client.gui.TargetDevice;
 import com.schematicraft.lib.client.gui.UploadSource;
 import com.schematicraft.lib.client.gui.Words;
+import com.schematicraft.lib.core.BackgroundWork;
 import com.schematicraft.lib.core.UploadOutcome;
 import com.schematicraft.lib.core.UploadRequest;
 import com.schematicraft.upload.EditorUpload;
 import com.schematicraft.upload.Parcel;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -21,11 +26,12 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.function.BooleanSupplier;
 
 public final class CreateClientSetup {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -33,15 +39,15 @@ public final class CreateClientSetup {
             TargetDevice.Type.of("create:schematic_table");
 
     private static final String TABLE_DEVICE = "Schematic Table";
+    private static final SchematicFolder FOLDER = new SchematicFolder(CreatePaths.SCHEMATICS_DIR);
 
     private CreateClientSetup() {}
 
     public static void onClientSetup(FMLClientSetupEvent event) {
         LibraryScreen.setLoadHandler(TARGET,
-                (target, data, schematicName) -> loadIntoCreate(data, schematicName));
-        LibraryScreen.setLoadLimits(TARGET,
-                new LoadLimits(0, 0, 64 * 1024 * 1024,
-                        "very large structures stall the client"));
+                (target, download, title, wanted) ->
+                        loadIntoCreate(download.data(), title, wanted));
+        LibraryScreen.setLoadLimits(TARGET, new LoadLimits(0, 0, 64 * 1024 * 1024));
 
         TargetCatalog.register(new TargetCatalog.Entry(
                 TARGET, TABLE_DEVICE, "create:schematic_table",
@@ -54,48 +60,46 @@ public final class CreateClientSetup {
 
     public static EditorJourney tableJourney(Screen table,
                                                @Nullable String selectedFile) {
-        Path file = resolveSchematicFile(selectedFile);
+        Path file = FOLDER.locate(selectedFile);
         UploadSource source = file == null ? null : new CreateFileUploadSource(file);
         return new EditorJourney(
                 TargetDevice.of(TARGET, TargetDevice.Mode.CLIENT_ONLY),
                 source, table, null);
     }
 
+    static CompletableFuture<Boolean> isSaved(String name) {
+        return CompletableFuture.supplyAsync(
+                () -> FOLDER.find(FOLDER.locate(name)) != null, BackgroundWork.FILES);
+    }
+
+    private static CompletableFuture<LibraryScreen.LoadResult> loadIntoCreate(
+            byte[] data, String title, BooleanSupplier wanted) {
+        return CompletableFuture.supplyAsync(() -> save(title, data, wanted), BackgroundWork.FILES)
+                .thenApplyAsync(saved -> showInCreate(saved, wanted), Minecraft.getInstance())
+                .exceptionally(failure -> {
+                    LOGGER.error("Failed to save schematic", failure);
+                    return LibraryScreen.LoadResult.failure(
+                            "Could not write to Create's schematics folder");
+                });
+    }
+
     @Nullable
-    static Path resolveSchematicFile(@Nullable String selectedFile) {
-        if (selectedFile == null || selectedFile.isBlank()) return null;
-
+    private static Path save(String title, byte[] data, BooleanSupplier wanted) {
         try {
-            Path root = CreatePaths.SCHEMATICS_DIR.toAbsolutePath().normalize();
-            Path candidate = root.resolve(selectedFile).toAbsolutePath().normalize();
-            if (!candidate.startsWith(root)
-                    || !Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS)) {
-                return null;
-            }
-
-            Path realRoot = root.toRealPath();
-            Path realCandidate = candidate.toRealPath();
-            return realCandidate.startsWith(realRoot)
-                    && Files.isRegularFile(realCandidate, LinkOption.NOFOLLOW_LINKS)
-                    ? realCandidate : null;
-        } catch (Exception e) {
-            LOGGER.debug("Rejected Create schematic selection '{}': {}",
-                    selectedFile, e.getClass().getSimpleName());
-            return null;
+            return FOLDER.save(title, data, wanted);
+        } catch (IOException e) {
+            throw new CompletionException(e);
         }
     }
 
-    public static LibraryScreen.LoadResult loadIntoCreate(byte[] data, String title) {
-        Path saved = SchematicFileHelper.saveToSchematicsFolder(title, data);
-        if (saved == null) {
-            return LibraryScreen.LoadResult.failure(
-                    "Could not write to Create's schematics folder");
-        }
-
+    private static LibraryScreen.LoadResult showInCreate(@Nullable Path saved,
+                                                         BooleanSupplier wanted) {
+        if (saved == null) return LibraryScreen.LoadResult.failure(Words.TARGET_CHANGED);
+        String name = saved.getFileName().toString();
+        LOGGER.info("Loaded schematic into Create: {}", name);
         refreshCreateFileList();
-        SchematicTableIntegration.selectAfterRefresh(saved.getFileName().toString());
-        LOGGER.info("Loaded schematic into Create: {}", saved.getFileName());
-        return LibraryScreen.LoadResult.success(0);
+        if (wanted.getAsBoolean()) SchematicTableIntegration.selectAfterRefresh(name);
+        return LibraryScreen.LoadResult.saved();
     }
 
     private static void refreshCreateFileList() {
@@ -112,9 +116,12 @@ public final class CreateClientSetup {
 
     private static final class CreateFileUploadSource implements UploadSource {
         private final Path file;
+        private final WatchedFile watched;
 
         private CreateFileUploadSource(Path file) {
             this.file = file;
+            this.watched = new WatchedFile(() -> FOLDER.find(file) != null,
+                    BackgroundWork.FILES, Minecraft.getInstance(), Util::getMillis);
         }
 
         @Override
@@ -130,15 +137,14 @@ public final class CreateClientSetup {
         }
 
         @Override public boolean isReady() {
-            return currentFile() != null;
+            return watched.isPresent();
         }
 
         @Override
         public List<Candidate> listCandidates() {
-            Path current = currentFile();
-            return current != null
-                    ? List.of(new Candidate(current.toString(),
-                            current.getFileName().toString(), "Create file"))
+            return isReady()
+                    ? List.of(new Candidate(file.toString(),
+                            file.getFileName().toString(), "Create file"))
                     : List.of();
         }
 
@@ -150,8 +156,7 @@ public final class CreateClientSetup {
         @Nullable
         @Override
         public String preferredCandidateId() {
-            Path current = currentFile();
-            return current == null ? null : current.toString();
+            return isReady() ? file.toString() : null;
         }
 
         @Override
@@ -161,23 +166,10 @@ public final class CreateClientSetup {
 
         @Override
         public CompletableFuture<UploadOutcome> submit(UploadRequest request) {
-            return stillUploadable(request.buildId())
+            return request.buildId().equals(file.toString())
                     ? EditorUpload.send(Parcel.existingFile(
-                            Path.of(request.buildId()), request.images()), request)
+                            () -> FOLDER.find(file), request.images()), request)
                     : EditorUpload.refused(Words.BUILD_UNAVAILABLE);
-        }
-
-        @Nullable
-        private Path currentFile() {
-            try {
-                Path realRoot = CreatePaths.SCHEMATICS_DIR.toRealPath();
-                Path realFile = file.toRealPath();
-                return realFile.startsWith(realRoot)
-                        && Files.isRegularFile(realFile, LinkOption.NOFOLLOW_LINKS)
-                        ? realFile : null;
-            } catch (Exception e) {
-                return null;
-            }
         }
     }
 }

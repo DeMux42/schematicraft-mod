@@ -92,7 +92,7 @@ dependencies {
 
     compileOnly 'com.google.code.gson:gson:2.10.1'
     testImplementation 'com.google.code.gson:gson:2.10.1'
-    testRuntimeOnly "curse.maven:building-gadgets-298187:6850515"
+    testImplementation "curse.maven:building-gadgets-298187:6850515"
 }
 
 tasks.register('selfCheck', JavaExec) {

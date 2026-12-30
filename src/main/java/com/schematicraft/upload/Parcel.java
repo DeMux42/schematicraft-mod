@@ -1,6 +1,7 @@
 package com.schematicraft.upload;
 
 import com.mojang.logging.LogUtils;
+import com.schematicraft.lib.client.gui.Words;
 import com.schematicraft.lib.core.TempFiles;
 import org.slf4j.Logger;
 
@@ -13,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 public final class Parcel {
     public record Contents(Path build, List<Path> images) {}
@@ -33,8 +35,10 @@ public final class Parcel {
 
     private Parcel() {}
 
-    public static Packer existingFile(Path build, List<Path> screenshots) {
+    public static Packer existingFile(Supplier<Path> finder, List<Path> screenshots) {
         return parcel -> {
+            Path build = finder.get();
+            if (build == null) throw new IllegalStateException(Words.BUILD_UNAVAILABLE);
             screenshots.forEach(Screenshots::read);
             return new Contents(build, screenshots);
         };

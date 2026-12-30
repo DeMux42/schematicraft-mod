@@ -2,14 +2,13 @@ package com.schematicraft.bg2addon.client;
 
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2DataClient;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.schematicraft.bg2addon.SchematiCraftBG2;
 import com.schematicraft.bg2addon.core.LoadReceiver;
 import com.schematicraft.bg2addon.core.SchematiCraftState;
 import com.schematicraft.bg2addon.core.TemplateCopy;
 import com.schematicraft.bg2addon.core.UploadableCopies;
 import com.schematicraft.bg2addon.integration.BG2GadgetHelper;
+import com.schematicraft.bg2addon.integration.CopiedBlocks;
 import com.schematicraft.bg2addon.network.LoadTemplatePayload;
 import com.schematicraft.lib.client.gui.EditorJourney;
 import com.schematicraft.lib.client.gui.LibraryScreen;
@@ -28,7 +27,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.TagParser;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
@@ -61,8 +60,7 @@ public final class ClientSetup {
                 bg2LoadHandler(BG2GadgetHelper::sendToGadget));
 
         LoadLimits limits = new LoadLimits(
-                100_000, 500_000, 8 * 1024 * 1024,
-                "Minecraft caps NBT in a packet at 2 MB");
+                100_000, 500_000, 8 * 1024 * 1024);
         LibraryScreen.setLoadLimits(GADGET_TARGET, limits);
         LibraryScreen.setLoadLimits(TEMPLATE_TARGET, limits);
         TargetCatalog.register(new TargetCatalog.Entry(
@@ -114,17 +112,22 @@ public final class ClientSetup {
 
     private static LibraryScreen.LoadHandler bg2LoadHandler(
             Function<CompoundTag, CustomPacketPayload> payload) {
-        return (target, data, schematicName) -> {
-            String blocker = target.loadBlocker();
-            if (blocker != null) return LibraryScreen.LoadResult.failure(blocker);
+        return (target, download, schematicName, wanted) -> CompletableFuture.completedFuture(
+                sendTemplate(target, download.template(), payload));
+    }
 
-            List<String> droppedTypes = validateBlockNames(data);
-            String error = BG2GadgetHelper.loadTemplate(data, payload);
-            if (error != null) return LibraryScreen.LoadResult.failure(error);
-            return droppedTypes.isEmpty()
-                    ? LibraryScreen.LoadResult.dispatched(0)
-                    : LibraryScreen.LoadResult.dispatchedPartial(0, droppedTypes);
-        };
+    private static LibraryScreen.LoadResult sendTemplate(
+            TargetDevice target, @Nullable CompoundTag template,
+            Function<CompoundTag, CustomPacketPayload> payload) {
+        String blocker = target.loadBlocker();
+        if (blocker != null) return LibraryScreen.LoadResult.failure(blocker);
+        if (template == null) {
+            return LibraryScreen.LoadResult.failure(
+                    "This schematic could not be read as a Building Gadgets template");
+        }
+        String error = BG2GadgetHelper.loadTemplate(template, payload);
+        return error != null ? LibraryScreen.LoadResult.failure(error)
+                : LibraryScreen.LoadResult.dispatched(unknownBlocks(template));
     }
 
     private static final class GadgetUploadSource implements UploadSource {
@@ -175,7 +178,7 @@ public final class ClientSetup {
 
         @Nullable
         private static ArrayList<StatePos> blocksOf(UUID snapshot) {
-            return ClipboardPreviewRenderer.get().getClientData(snapshot);
+            return CopiedBlocks.SNAPSHOTS.get(snapshot);
         }
     }
 
@@ -258,28 +261,14 @@ public final class ClientSetup {
                 ".json", request.images()), request);
     }
 
-    private static List<String> validateBlockNames(byte[] templateData) {
-        List<String> dropped = new ArrayList<>();
-        try {
-            JsonObject root = JsonParser.parseString(new String(templateData))
-                    .getAsJsonObject();
-            if (!root.has("statePosArrayList")) return dropped;
-
-            CompoundTag nbt = TagParser.parseTag(
-                    root.get("statePosArrayList").getAsString());
-            ListTag blockstateMap = nbt.getList("blockstatemap", 10);
-            for (int i = 0; i < blockstateMap.size(); i++) {
-                String name = blockstateMap.getCompound(i).getString("Name");
-                if (name.equals("minecraft:air")) continue;
-                ResourceLocation id = ResourceLocation.tryParse(name);
-                if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) {
-                    dropped.add(name);
-                }
-            }
-        } catch (Exception e) {
-            SchematiCraftBG2.LOGGER.debug(
-                    "Block validation failed: {}", e.getMessage());
+    private static List<String> unknownBlocks(CompoundTag template) {
+        List<String> unknown = new ArrayList<>();
+        ListTag palette = template.getList("blockstatemap", Tag.TAG_COMPOUND);
+        for (int i = 0; i < palette.size(); i++) {
+            String name = palette.getCompound(i).getString("Name");
+            ResourceLocation id = ResourceLocation.tryParse(name);
+            if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) unknown.add(name);
         }
-        return dropped;
+        return unknown;
     }
 }

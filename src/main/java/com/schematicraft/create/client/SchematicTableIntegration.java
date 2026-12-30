@@ -104,15 +104,10 @@ public class SchematicTableIntegration {
         try {
             int index = indexOfSchematic(wanted);
             if (index < 0) {
-                if (CreateClientSetup.resolveSchematicFile(wanted) == null) {
-                    pendingSelection = null;
-                    LOGGER.debug("Downloaded schematic {} is no longer available", wanted);
-                } else if (allowDeferredRetry) {
-                    Minecraft.getInstance().execute(() -> {
-                        if (Minecraft.getInstance().screen == screen) {
-                            applyPendingSelection(screen, false);
-                        }
-                    });
+                if (allowDeferredRetry) {
+                    CreateClientSetup.isSaved(wanted).thenAcceptAsync(
+                            saved -> retrySelection(screen, wanted, saved),
+                            Minecraft.getInstance());
                 } else {
                     LOGGER.debug("Downloaded schematic {} is not in Create's list yet", wanted);
                 }
@@ -128,6 +123,17 @@ public class SchematicTableIntegration {
         } catch (Throwable t) {
             LOGGER.debug("Could not preselect the downloaded schematic: {}",
                     t.getClass().getSimpleName());
+        }
+    }
+
+    private static void retrySelection(SchematicTableScreen screen, String wanted,
+                                       boolean saved) {
+        if (!wanted.equals(pendingSelection)) return;
+        if (!saved) {
+            pendingSelection = null;
+            LOGGER.debug("Downloaded schematic {} is no longer available", wanted);
+        } else if (Minecraft.getInstance().screen == screen) {
+            applyPendingSelection(screen, false);
         }
     }
 

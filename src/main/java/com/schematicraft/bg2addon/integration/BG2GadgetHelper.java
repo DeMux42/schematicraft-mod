@@ -10,14 +10,11 @@ import com.direwolf20.buildinggadgets2.setup.BG2DataComponents;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.schematicraft.bg2addon.core.LoadReceiver;
 import com.schematicraft.bg2addon.network.LoadTemplatePayload;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.TagParser;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -41,30 +38,16 @@ public class BG2GadgetHelper {
 
     private static final int TEMPLATE_SLOT = 1;
 
-    public static boolean isHoldingCopyPaste(Player player) {
-        try {
-            ItemStack mainHand = player.getItemInHand(InteractionHand.MAIN_HAND);
-            ItemStack offHand = player.getItemInHand(InteractionHand.OFF_HAND);
-            return isCopyPasteItem(mainHand) || isCopyPasteItem(offHand);
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
     private static boolean isCopyPasteItem(ItemStack stack) {
         if (stack.isEmpty()) return false;
         return stack.getItem() instanceof GadgetCopyPaste
                 || stack.getItem() instanceof GadgetCutPaste;
     }
 
-    public static String loadTemplate(byte[] templateData,
+    @Nullable
+    public static String loadTemplate(CompoundTag template,
                                       Function<CompoundTag, CustomPacketPayload> payload) {
-        CompoundTag nbtData = parseBG2Json(templateData);
-        if (nbtData == null) {
-            return "This schematic could not be read as a Building Gadgets template";
-        }
-
-        int size = nbtData.sizeInBytes();
+        int size = template.sizeInBytes();
         if (size > MAX_TEMPLATE_NBT_BYTES) {
             LOGGER.warn("Template too large for Building Gadgets: {} bytes NBT, limit {}",
                     size, MAX_TEMPLATE_NBT_BYTES);
@@ -73,7 +56,7 @@ public class BG2GadgetHelper {
         }
 
         try {
-            PacketDistributor.sendToServer(payload.apply(nbtData));
+            PacketDistributor.sendToServer(payload.apply(template));
             LOGGER.info("Sent template to Building Gadgets ({} bytes NBT)", size);
             return null;
         } catch (Exception e) {
@@ -132,30 +115,5 @@ public class BG2GadgetHelper {
             return String.format("%.1f MB", bytes / (1024.0 * 1024.0));
         }
         return Math.max(1, bytes / 1024) + " KB";
-    }
-
-    static CompoundTag parseBG2Json(byte[] templateData) {
-        try {
-            String json = new String(templateData);
-            JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-
-            CompoundTag nbtData;
-            if (root.has("statePosArrayList")) {
-                nbtData = TagParser.parseTag(root.get("statePosArrayList").getAsString());
-            } else {
-                LOGGER.warn("Unsupported template format");
-                return null;
-            }
-
-            if (!nbtData.contains("blockstatemap") || !nbtData.contains("statelist")) {
-                LOGGER.warn("Template NBT missing required fields");
-                return null;
-            }
-
-            return nbtData;
-        } catch (Exception e) {
-            LOGGER.error("Failed to parse BG2 JSON: {}", e.getMessage());
-            return null;
-        }
     }
 }

@@ -1,10 +1,7 @@
 package com.schematicraft.bg2addon.core;
 
-import com.schematicraft.lib.core.BundleEntry;
-import com.schematicraft.lib.core.LibraryState;
-import com.schematicraft.lib.core.SchematicEntry;
-
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 public class SchematiCraftState {
@@ -38,22 +35,5 @@ public class SchematiCraftState {
 
     public List<ClipboardEntry> getClipboard() {
         return Collections.unmodifiableList(clipboard);
-    }
-
-    public ClipboardEntry getClipboardEntry(UUID copyUuid) {
-        return clipboard.stream()
-                .filter(e -> e.getCopyUuid().equals(copyUuid))
-                .findFirst().orElse(null);
-    }
-
-    public List<BundleEntry> getBundles() { return LibraryState.get().getBundles(); }
-    public List<SchematicEntry> getUnbundled() { return LibraryState.get().getUnbundled(); }
-    public boolean isLibraryLoaded() { return LibraryState.get().isLibraryLoaded(); }
-    public boolean isLibraryLoading() { return LibraryState.get().isLibraryLoading(); }
-    public String getLibraryError() { return LibraryState.get().getLibraryError(); }
-    public void invalidateLibrary() { LibraryState.get().invalidateLibrary(); }
-
-    public List<LibraryState.BundleOption> getBundleOptions() {
-        return LibraryState.get().getBundleOptions();
     }
 }

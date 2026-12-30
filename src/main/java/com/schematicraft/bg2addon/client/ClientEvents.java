@@ -1,6 +1,7 @@
 package com.schematicraft.bg2addon.client;
 
 import com.direwolf20.buildinggadgets2.client.KeyBindings;
+import com.schematicraft.bg2addon.integration.CopiedBlocks;
 import com.schematicraft.lib.client.gui.SchematicraftScreen;
 import com.schematicraft.lib.network.ServerMode;
 import net.minecraft.client.KeyMapping;
@@ -14,7 +15,7 @@ public final class ClientEvents {
     public static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         ServerMode.reset();
         com.schematicraft.bg2addon.core.SchematiCraftState.get().clearClipboard();
-        ClipboardPreviewRenderer.get().clearClientData();
+        CopiedBlocks.SNAPSHOTS.clear();
     }
 
     public static void onClientTickPre(ClientTickEvent.Pre event) {
