@@ -7,6 +7,7 @@ import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.schematicraft.bg2addon.SchematiCraftBG2;
+import com.schematicraft.bg2addon.integration.CopiedBlocks;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -95,7 +96,8 @@ public class LoadTemplateHandler {
                         .ifPresent(pasteMode -> GadgetNBT.setMode(gadgetStack, pasteMode));
 
                 player.displayClientMessage(
-                        Component.literal("\u00a7aTemplate loaded (" + buildList.size() + " blocks). Ready to paste."),
+                        Component.literal("\u00a7aTemplate loaded ("
+                                + CopiedBlocks.countWithoutAir(buildList) + " blocks). Ready to paste."),
                         true);
 
                 SchematiCraftBG2.LOGGER.info("Loaded template with {} blocks for player {}",

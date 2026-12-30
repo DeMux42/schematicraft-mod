@@ -89,6 +89,9 @@ public final class TemplateCheck {
         }
         CHECKS.eq("the size", new CellBox(2, 3, 5), TemplateBlocks.of(template).box());
         CHECKS.eq("air is left out", 12, previewed(template).size());
+        CHECKS.eq("air is not counted", 12, CopiedBlocks.countWithoutAir(copied));
+        CHECKS.eq("nor after the trip", 12, CopiedBlocks.countWithoutAir(
+                BG2Data.statePosListFromNBTMapArray(template)));
         CHECKS.eq("the stairs keep their place and facing", stairs,
                 previewed(template).get(new BlockPos(1, 1, 0)));
         CHECKS.eq("the preview shows what the gadget loads",

@@ -19,7 +19,8 @@ public class SyncClipboardDataHandler {
 
                 com.schematicraft.bg2addon.core.SchematiCraftState.get().addToClipboard(
                         new com.schematicraft.bg2addon.core.ClipboardEntry(
-                                payload.clipboardUuid(), payload.copyUuid(), statePosList.size()));
+                                payload.clipboardUuid(), payload.copyUuid(),
+                                CopiedBlocks.countWithoutAir(statePosList)));
                 SchematiCraftBG2.LOGGER.debug("Cached copied blocks: {} ({} blocks)",
                         payload.clipboardUuid().toString().substring(0, 8), statePosList.size());
             } catch (Exception e) {

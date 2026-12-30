@@ -7,6 +7,7 @@ import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.schematicraft.bg2addon.SchematiCraftBG2;
+import com.schematicraft.bg2addon.integration.CopiedBlocks;
 import com.schematicraft.bg2addon.integration.ServerClipboardRegistry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -84,7 +85,8 @@ public class LoadClipboardHandler {
                         .ifPresent(pasteMode -> GadgetNBT.setMode(gadgetStack, pasteMode));
 
                 player.displayClientMessage(
-                        Component.literal("\u00a7aLoaded from clipboard (" + list.size() + " blocks). Ready to paste."),
+                        Component.literal("\u00a7aLoaded from clipboard ("
+                                + CopiedBlocks.countWithoutAir(list) + " blocks). Ready to paste."),
                         true);
 
                 SchematiCraftBG2.LOGGER.info("Loaded clipboard entry {} ({} blocks) for player {}",

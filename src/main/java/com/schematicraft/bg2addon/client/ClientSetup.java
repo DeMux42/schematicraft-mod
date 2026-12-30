@@ -199,7 +199,7 @@ public final class ClientSetup {
             TemplateCopy inSlot = copyInSlot();
             if (inSlot == null || !stillUploadable(inSlot.id())) return List.of();
             return List.of(new Candidate(inSlot.id(), slot().getHoverName().getString(),
-                    blocksOf(inSlot).size() + " blocks"));
+                    CopiedBlocks.countWithoutAir(blocksOf(inSlot)) + " blocks"));
         }
 
         @Nullable
