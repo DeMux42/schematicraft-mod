@@ -20,41 +20,10 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Detects new BG2 copy operations and snapshots them to the Schematicraft clipboard.
- * Runs server-side via a tick event (see ServerEvents).
- *
- * BG2 Integration Points:
- * - GadgetNBT.hasCopyUUID / getCopyUUID: checks if the gadget has new copy data
- * - GadgetNBT.getUUID: gets the gadget's persistent UUID (used as BG2Data key)
- * - BG2Data.getCopyPasteList: retrieves the StatePos list for a gadget UUID
- * - BG2Data.addToCopyPaste: stores a snapshot under a new UUID
- * - BG2Data.statePosListToNBTMapArray: serializes StatePos list to NBT for network sync
- *
- * Snapshot Strategy:
- * BG2 overwrites the gadget's paste buffer on every new copy. To preserve history,
- * each copy is snapshotted into BG2Data under a unique clipboard UUID. This UUID
- * is independent of the gadget UUID, so the snapshot survives when the player
- * makes another copy. The SyncClipboardDataPayload sends the NBT to the client
- * so the ClipboardPreviewRenderer can build a 3D preview without re-reading
- * from the server.
- */
 public class ClipboardTracker {
 
-    /**
-     * Last copy UUID already snapshotted, per player.
-     *
-     * <p>This must be per player. A single shared field cannot deduplicate more
-     * than one player: with two players holding gadgets with different copy
-     * UUIDs, each tick would see a value different from the one slot and
-     * re-snapshot both builds indefinitely.
-     */
     private static final Map<UUID, UUID> LAST_SEEN_BY_PLAYER = new ConcurrentHashMap<>();
 
-    /**
-     * Check if the player's gadget has a new copy and snapshot it to the clipboard.
-     * Snapshots persist even when the gadget's data is overwritten by the next copy.
-     */
     public static void checkForNewCopy(Player player) {
         try {
             ItemStack gadget = BaseGadget.getGadget(player);
@@ -79,17 +48,11 @@ public class ClipboardTracker {
 
                 if (blockCount == 0) return;
 
-                // Snapshot: store under a unique UUID so it survives the next copy
                 UUID clipboardUuid = UUID.randomUUID();
                 bg2Data.addToCopyPaste(clipboardUuid, new ArrayList<>(list));
 
-                // Record the owner and enforce per-player retention. Evicted
-                // snapshots are deleted from world data.
                 ServerClipboardRegistry.record(playerId, clipboardUuid, serverLevel.getServer().overworld());
 
-                // Send to the owning player only. The client builds its own
-                // clipboard list from this packet, so the entry is never shared
-                // through server state.
                 if (player instanceof ServerPlayer serverPlayer) {
                     CompoundTag nbtMap = BG2Data.statePosListToNBTMapArray(new ArrayList<>(list));
                     serverPlayer.connection.send(
@@ -104,7 +67,6 @@ public class ClipboardTracker {
         }
     }
 
-    /** Drop per-player copy tracking, for example on disconnect. */
     public static void forgetPlayer(UUID playerId) {
         if (playerId != null) {
             LAST_SEEN_BY_PLAYER.remove(playerId);

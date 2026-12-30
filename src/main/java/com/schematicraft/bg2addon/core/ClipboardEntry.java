@@ -6,10 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * A local clipboard entry representing a copy the player made in-game.
- * Portable, no MC dependencies.
- */
 public class ClipboardEntry {
     private final UUID gadgetUuid;
     private final UUID copyUuid;
