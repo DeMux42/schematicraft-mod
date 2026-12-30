@@ -1,6 +1,7 @@
 package com.schematicraft.upload;
 
 import com.mojang.logging.LogUtils;
+import com.schematicraft.lib.client.Screenshots;
 import com.schematicraft.lib.client.gui.Words;
 import com.schematicraft.lib.core.TempFiles;
 import org.slf4j.Logger;

@@ -94,7 +94,7 @@ public final class ClientSetup {
 
         if (!ServerMode.isDirectModeAvailable()) {
             return new EditorJourney(TargetDevice.blocked(GADGET_TARGET,
-                    LoadBlockers.SERVER_LACKS_MOD, null), null, null, null);
+                    LoadBlockers.DIRECT_LOADING_UNAVAILABLE, null), null, null, null);
         }
 
         return new EditorJourney(

@@ -17,6 +17,8 @@ final class LoadBlockers {
     static final String SERVER_LACKS_MOD =
             "This server does not have Schematicraft. "
                     + "Load into a Template Manager instead.";
+    static final String DIRECT_LOADING_UNAVAILABLE =
+            "Use a Template Manager. Direct loading is unavailable here.";
 
     private LoadBlockers() {}
 
@@ -44,7 +46,7 @@ final class LoadBlockers {
         return () -> ServerMode.isDirectModeAvailable()
                 ? changedSince(opened,
                         BG2GadgetHelper.heldGadget(Minecraft.getInstance().player))
-                : SERVER_LACKS_MOD;
+                : DIRECT_LOADING_UNAVAILABLE;
     }
 
     private static String changedSince(LoadReceiver opened, ItemStack now) {
